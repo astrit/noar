@@ -1,9 +1,12 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import Flags from "./components/Flags";
+import NoarAvatar from "./components/NoarAvatar";
 import TreasureGame from "./components/TreasureGame";
 
-const games: { emoji: string; name: string; text: string; color: string; href?: string }[] = [
+const games: { emoji: ReactNode; name: string; text: string; color: string; href?: string }[] = [
   {
-    emoji: "🧒🏽",
+    emoji: <NoarAvatar size={56} />,
     name: "Pyramid Adventure 3D",
     text: "Walk inside the Great Pyramid with Noar and discover its secrets!",
     color: "#e76f51",
@@ -32,6 +35,9 @@ export default function Home() {
           <small>&apos;s Pyramid Games</small>
         </h1>
         <p className="tagline">Adventures, puzzles and treasure in the desert! 🏜️</p>
+        <div className="hero-flags">
+          <Flags height={30} />
+        </div>
         <Link href="/pyramid" className="cta">
           ▶ Explore the Great Pyramid in 3D
         </Link>
@@ -74,7 +80,10 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="footer">Made with ❤️ for Noar</footer>
+      <footer className="footer">
+        <p>Made with ❤️ for Noar</p>
+        <Flags height={22} />
+      </footer>
     </main>
   );
 }

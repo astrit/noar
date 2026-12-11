@@ -1,15 +1,23 @@
 import * as THREE from "three";
+import { FLAGS } from "../../flags";
+import { svgTexture } from "./textures";
 
-/** Change these to make Noar look more like Noar. */
+/** Noar's look: change these to fine-tune the likeness. */
 export const NOAR_COLORS = {
-  skin: "#d9a06b",
-  hair: "#2b1a12",
-  shirt: "#2ec4b6",
-  shorts: "#f4a261",
-  shoes: "#e63946",
-  hat: "#f1d48a",
-  hatBand: "#e76f51",
-  backpack: "#ff7b00",
+  skin: "#f2c6a5",
+  cheeks: "#f4a3a3",
+  hair: "#a57c52",
+  hairFade: "#d6ad8a",
+  eyes: "#3b2618",
+  brows: "#8a6440",
+  lips: "#b85c5c",
+  hoodie: "#1f1f22",
+  emblem: "#d4af37",
+  chain: "#d9dde3",
+  pants: "#4b5563",
+  shoes: "#ffffff",
+  shoeSoles: "#e41e20",
+  backpack: "#e41e20",
 };
 
 function nameTag() {
@@ -48,49 +56,82 @@ function nameTag() {
 
 export function createNoar() {
   const c = NOAR_COLORS;
-  const mat = (color: string, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness });
+  const mat = (color: string, roughness = 0.7, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const skin = mat(c.skin, 0.6);
+  const hoodie = mat(c.hoodie, 0.95);
 
   const root = new THREE.Group(); // stands on the floor, faces +z
   const body = new THREE.Group(); // bobs while walking
   root.add(body);
 
-  const shadowed = (m: THREE.Mesh) => {
+  const shadowed = <T extends THREE.Mesh>(m: T) => {
     m.castShadow = true;
     return m;
   };
 
-  // Legs
+  // Legs: grey joggers and white sneakers with red soles
   const legs = [-1, 1].map((s) => {
     const hip = new THREE.Group();
     hip.position.set(s * 0.1, 0.6, 0);
-    const leg = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 4, 12), skin));
-    leg.position.y = -0.27;
-    const shorts = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 12), mat(c.shorts)));
-    shorts.position.y = -0.06;
-    const shoe = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.26), mat(c.shoes)));
-    shoe.position.set(0, -0.55, 0.04);
-    hip.add(leg, shorts, shoe);
+    const leg = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.36, 4, 12), mat(c.pants, 0.9)));
+    leg.position.y = -0.26;
+    const shoe = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.27), mat(c.shoes, 0.5)));
+    shoe.position.set(0, -0.53, 0.04);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.03, 0.275), mat(c.shoeSoles));
+    sole.position.set(0, -0.585, 0.04);
+    hip.add(leg, shoe, sole);
     body.add(hip);
     return hip;
   });
 
-  // Torso and backpack
-  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.28, 6, 16), mat(c.shirt)));
+  // Black hoodie with the hood around the neck and a gold emblem on the chest
+  const torso = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.28, 6, 16), hoodie));
   torso.position.y = 0.86;
   torso.scale.z = 0.82;
-  const pack = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.16), mat(c.backpack)));
-  pack.position.set(0, 0.9, -0.21);
-  body.add(torso, pack);
+  const hood = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 10, 24), hoodie));
+  hood.position.set(0, 1.12, -0.03);
+  hood.rotation.x = Math.PI / 2 + 0.25;
+  const emblem = new THREE.Mesh(new THREE.CircleGeometry(0.085, 32), mat(c.emblem, 0.3, 0.8));
+  emblem.position.set(0, 0.8, 0.176);
+  body.add(torso, hood, emblem);
 
-  // Arms (pivot at the shoulder)
+  // Silver chain with a small pendant
+  const silver = mat(c.chain, 0.25, 1);
+  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.007, 6, 48), silver);
+  chain.position.set(0, 1.06, 0.03);
+  chain.rotation.x = Math.PI / 2 + 0.55;
+  const pendant = new THREE.Group();
+  pendant.position.set(0, 0.95, 0.182);
+  const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.008), silver);
+  const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.012, 0.008), silver);
+  bar2.position.y = 0.01;
+  pendant.add(bar1, bar2);
+  body.add(chain, pendant);
+
+  // Red backpack with Swiss, Kosovo and Albanian flag patches
+  const pack = shadowed(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.38, 0.16), mat(c.backpack, 0.8)));
+  pack.position.set(0, 0.9, -0.22);
+  body.add(pack);
+  FLAGS.forEach((flag, i) => {
+    const h = 0.075;
+    const patch = new THREE.Mesh(
+      new THREE.PlaneGeometry(h * flag.aspect, h),
+      new THREE.MeshStandardMaterial({ map: svgTexture(flag.svg, 128, Math.round(128 / flag.aspect)), roughness: 0.8 }),
+    );
+    patch.position.set(0, 1.02 - i * 0.1, -0.301);
+    patch.rotation.y = Math.PI;
+    body.add(patch);
+  });
+
+  // Arms in hoodie sleeves (pivot at the shoulder)
   const arms = [-1, 1].map((s) => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(s * 0.26, 1.03, 0);
-    const arm = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.3, 4, 10), mat(c.shirt)));
+    shoulder.position.set(s * 0.27, 1.03, 0);
+    const arm = shadowed(new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.3, 4, 10), hoodie));
     arm.position.y = -0.18;
     const hand = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), skin));
-    hand.position.y = -0.4;
+    hand.position.y = -0.41;
     shoulder.add(arm, hand);
     body.add(shoulder);
     return shoulder;
@@ -98,38 +139,59 @@ export function createNoar() {
 
   // Head
   const head = new THREE.Group();
-  head.position.y = 1.33;
-  const face = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 18), skin));
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(c.hair));
-  hair.rotation.x = -0.35;
-  const eyeMat = mat("#1d1d1d", 0.3);
-  const white = mat("#ffffff", 0.3);
-  const cheekMat = mat("#ff8f8f", 0.8);
-  for (const s of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), eyeMat);
-    eye.position.set(s * 0.095, 0.03, 0.24);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), white);
-    shine.position.set(s * 0.095 + 0.015, 0.05, 0.28);
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), cheekMat);
-    cheek.scale.set(1.3, 0.7, 0.4);
-    cheek.position.set(s * 0.16, -0.06, 0.21);
-    head.add(eye, shine, cheek);
-  }
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 8, 16, Math.PI), eyeMat);
-  smile.rotation.z = Math.PI;
-  smile.position.set(0, -0.07, 0.25);
-  head.add(face, hair, smile);
+  head.position.y = 1.34;
+  const face = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.27, 32, 24), skin));
+  face.scale.set(1, 1.05, 0.97);
+  head.add(face);
 
-  // Explorer hat
-  const hatMat = mat(c.hat);
-  const dome = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.29, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatMat));
-  dome.position.y = 0.1;
-  dome.scale.y = 0.8;
-  const brim = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.025, 32), hatMat));
-  brim.position.y = 0.1;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.06, 32), mat(c.hatBand));
-  band.position.y = 0.14;
-  head.add(dome, brim, band);
+  // Light-brown crew cut on top, faded short on the sides and back
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.287, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.36),
+    mat(c.hair, 1),
+  );
+  hair.scale.set(1, 1.05, 0.98);
+  hair.rotation.x = -0.12;
+  const fade = new THREE.Mesh(
+    // Leave out the front of the head so the fade only covers the sides and back
+    new THREE.SphereGeometry(0.279, 32, 16, Math.PI * (5 / 6), Math.PI * (4 / 3), Math.PI * 0.25, Math.PI * 0.22),
+    mat(c.hairFade, 1),
+  );
+  fade.scale.set(1, 1.05, 0.98);
+  head.add(hair, fade);
+
+  // Ears
+  for (const s of [-1, 1]) {
+    const ear = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), skin));
+    ear.scale.set(0.45, 1, 0.75);
+    ear.position.set(s * 0.265, 0.0, -0.01);
+    head.add(ear);
+  }
+
+  // Face: brows, brown eyes, rosy cheeks, small nose and a gentle smile
+  const eyeMat = mat(c.eyes, 0.3);
+  const white = mat("#ffffff", 0.3);
+  const browMat = mat(c.brows, 0.9);
+  const cheekMat = new THREE.MeshStandardMaterial({ color: c.cheeks, roughness: 0.8, transparent: true, opacity: 0.7 });
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), eyeMat);
+    eye.scale.y = 0.85;
+    eye.position.set(s * 0.095, 0.02, 0.245);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), white);
+    shine.position.set(s * 0.095 + 0.013, 0.035, 0.282);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.017, 0.02), browMat);
+    brow.position.set(s * 0.097, 0.095, 0.245);
+    brow.rotation.z = s * -0.12;
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), cheekMat);
+    cheek.scale.set(1.3, 0.65, 0.35);
+    cheek.position.set(s * 0.155, -0.065, 0.215);
+    head.add(eye, shine, brow, cheek);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), skin);
+  nose.position.set(0, -0.025, 0.27);
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16, Math.PI * 0.8), mat(c.lips, 0.6));
+  smile.rotation.z = Math.PI + Math.PI * 0.1;
+  smile.position.set(0, -0.075, 0.25);
+  head.add(nose, smile);
   body.add(head);
 
   const tag = nameTag();

@@ -427,3 +427,15 @@ a.card {
   display: block;
   text-decoration: none;
 }
+
+/* ---------- Noar's flags ---------- */
+
+.hero-flags {
+  position: relative;
+  z-index: 4;
+  margin-top: 1rem;
+}
+
+.footer p {
+  margin-bottom: 0.6rem;
+}

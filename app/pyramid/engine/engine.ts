@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildRoute, buildWorld, type World } from "./world";
+import { createFlagpoles } from "./flagpoles";
 import { createNoar, type Noar } from "./noar";
 import { STOPS, type Era, type ViewMode } from "./tour";
 
@@ -43,6 +44,7 @@ export class PyramidEngine {
   private controls: OrbitControls;
   private world: World;
   private noar: Noar;
+  private flagpoles: ReturnType<typeof createFlagpoles>;
   private route = buildRoute();
   private markers: THREE.Sprite[] = [];
   private clock = new THREE.Clock();
@@ -92,6 +94,8 @@ export class PyramidEngine {
 
     this.world = buildWorld(this.scene, this.renderer.capabilities.getMaxAnisotropy());
     this.noar = createNoar();
+    // Noar's flags fly behind the spot where the tour starts
+    this.flagpoles = createFlagpoles(this.scene, new THREE.Vector3(-8, 0, -236), 6);
     this.scene.add(this.noar.root);
 
     this.route.stops.forEach((pointIndex, i) => {
@@ -289,6 +293,7 @@ export class PyramidEngine {
     const diff = Math.atan2(Math.sin(this.yawGoal - r.y), Math.cos(this.yawGoal - r.y));
     r.y += diff * ease(10);
     this.noar.update(dt, moving, time);
+    this.flagpoles.update(time);
 
     /* Explode / see-through */
     this.explode += (this.explodeGoal - this.explode) * ease(3);

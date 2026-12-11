@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import Flags from "../components/Flags";
+import NoarAvatar from "../components/NoarAvatar";
 import type { PyramidEngine } from "./engine/engine";
 import { STOPS, type Era, type ViewMode } from "./engine/tour";
 import styles from "./explorer.module.css";
@@ -125,10 +127,12 @@ export default function PyramidExplorer() {
       <section ref={panelRef} className={styles.panel} aria-live="polite">
         <div className={styles.panelHead}>
           <div className={styles.avatar} aria-hidden="true">
-            🧒🏽
+            <NoarAvatar size={52} />
           </div>
           <div>
-            <p className={styles.speaker}>Noar</p>
+            <p className={styles.speaker}>
+              Noar <Flags height={12} />
+            </p>
             <h2 className={styles.stopTitle}>
               {current.emoji} {current.title}
             </h2>

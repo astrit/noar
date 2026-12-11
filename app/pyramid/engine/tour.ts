@@ -26,7 +26,8 @@ export const STOPS: Stop[] = [
     walking: "Going back to the start!",
     lines: [
       "Welcome to Giza, in Egypt! Behind me is the Great Pyramid. It was built about 4,500 years ago, around 2560 BC, as the tomb of a pharaoh (a king of Egypt) named Khufu.",
-      "It's the oldest of the Seven Wonders of the Ancient World, and the only one still standing. Come on, let's explore it together!",
+      "It's the oldest of the Seven Wonders of the Ancient World, and the only one still standing.",
+      "See the flags behind me? Switzerland, Kosovo and Albania: those are my countries! Come on, let's explore the pyramid together!",
     ],
     view: "whole",
     era: "now",
