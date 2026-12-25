@@ -7,26 +7,35 @@ struct Line { var who: Voice, text: String, motto: String?, flag: Bool, ink: Boo
 enum Gurrakoc {
     /// The five to meet at the Malsija house
     static let hosts: [Voice] = [.sokol, .marta, .gona, .lulja, .astrit]
+    /// The grandparents wait in front of the house
+    static let welcome: [Line] = [
+        Line(.marta, "Noar! My heart! Welcome home! Come here, your Grandmother Marta needs a hug.", "Mirë se erdhe në shtëpi!"),
+        Line(.sokol, "Welcome to Gurrakoc, my boy! I am your Grandfather Sokol. Do you know what we have here?"),
+        Line(.sokol, "We have chickens! They give us fresh eggs every day, and you can pick them yourself."),
+        Line(.marta, "We have two dogs, Noizy and Tayna. They love to run and play with you!"),
+        Line(.sokol, "And we have a garden full of vegetables: tomatoes, carrots, cabbages and big pumpkins."),
+        Line(.noar, "Chickens, dogs and vegetables? This is the best place in the world!"),
+        Line(.sokol, "Ha ha! Then come and find me in the garden, behind the house. First say hello to everybody!")]
     static func talk(_ v: Voice, flowers: Int = 0) -> [Line] {
         switch v {
         case .mum: [
-            Line(.mum, "Here we are, Noar! This is the home of the Malsija family. Everybody is waiting for you."),
-            Line(.mum, "Walk around and say hello to each of them. Grandfather Sokol is in the play garden, behind the house!")]
+            Line(.mum, "This is the home of the Malsija family, Noar. Walk around and say hello to everybody!"),
+            Line(.mum, "And do not forget the chickens. They live in the garden, behind the house.")]
         case .lulja: [
             Line(.lulja, "Noar! You are here! It's me, your Aunt Lulja."),
             Line(.lulja, "I was born right here in Gurrakoc. The hay bales were our castle, and the sheep were our dragons!"),
             Line(.noar, "Dragons that say baa?"),
             Line(.lulja, "The very scariest kind! And now I live in Switzerland, just like you. Look, our flag!", flag: true)]
         case .sokol: [
-            Line(.sokol, "Come, Noar! I am your Grandfather Sokol. This is my garden. Every bed has its own plants, and you even have a bed of your own."),
+            Line(.sokol, "There you are, Noar! This is my garden. Every bed has its own plants, and you even have a bed of your own."),
             Line(.noar, "Can I plant something too, Grandfather?"),
-            Line(.sokol, "Of course! Take the big basket, and pick everything on my list. Stop at every bed, and I will tell you what grows there! Our dogs Noizy and Tayna will go with you."),
+            Line(.sokol, "Of course! Take the big basket, and pick everything on my list. Stop at every bed, and I will tell you what grows there! We need three fresh eggs from the chickens, too. Noizy and Tayna will go with you."),
             Line(.sokol, "And listen, I will teach you something."),
             Line(.sokol, "Take one stick. Snap! It breaks. Now hold ten sticks together. Nobody can break them. That is a family."),
             Line(.sokol, "Remember our saying: together we are strong.", "Bashkimi bën fuqinë"),
             Line(.sokol, "A family is like a tree, too. The roots are here in Gurrakoc. The branches reach all the way to Switzerland!")]
         case .marta: [
-            Line(.marta, "Come here, my heart! Grandmother Marta needs a hug. Have you eaten? The flija is still warm!"),
+            Line(.marta, "Have you eaten, my heart? The flija is still warm! I make it with our own fresh eggs."),
             Line(.noar, "Yes please, Grandmother!"),
             Line(.marta, "Such good manners! A kind word can open even an iron door.", "Fjala e mirë hap derën e hekurt"),
             Line(.marta, "And here is my advice. When Mum and Dad speak, listen with your ears and with your heart.")]

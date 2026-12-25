@@ -43,6 +43,9 @@ final class VisitStage: Stage {
     private let ball = VisitStage.football(), tennis = SCNNode(geometry: SCNSphere(radius: 0.06)); private var ballAt = VisitStage.spot, ballGo = V3.zero, goals = 0, again: Float = 0, kicked: Float = 0
     private static let spot = V3(-4.6, 0.16, 8.2), mouth: (x: Float, z0: Float, z1: Float, top: Float) = (-12.3, 6.3, 10.1, 1.75)
     private var fetch: (dog: Int, back: Bool, at: V3, go: V3)?, five: (who: Voice, time: Float)?, fived: Set<Voice> = [], watering = false, still: Float = 0
+    private enum Sokol { case welcomes, walks, works }; private var sokol = Sokol.welcomes, eggs = 0, wishEgg: Int?; private let clash = Kit.card(1.1, 1.1, Mats.glow("rays", hex(0xffe08a), 0.95))
+    /// Where the grandparents wait for him when he arrives
+    private static let porch = (marta: V3(12.5, 0, 5.3), sokol: V3(13.4, 0, 5.2))
     private var strolls: [Voice: (way: [V3], to: Int, wait: Float)] = [.mum: ([V3(14.1, 0, 6), V3(17.6, 0, 7.6), V3(13.6, 0, 8.6)], 1, 3), .gona: ([V3(21.1, 0, 3), V3(24.4, 0, 5.4), V3(20.4, 0, 6.6)], 1, 5), .marta: ([V3(17.1, 0, -6.4), V3(20.8, 0, -6.1)], 1, 7), .zef: ([V3(32.2, 0, 0.2), V3(34.6, 0, 3.4), V3(33.6, 0, 8)], 1, 4), .lona: ([V3(28.4, 0, -4.3), V3(28.3, 0, -2.2)], 1, 6)]
     private var jump: String?
     private var match: TugOfWar?
@@ -130,6 +133,8 @@ final class VisitStage: Stage {
         func road2(_ s: (Float, Float, Float)) -> (Float, Float, Float) { let q = Self.world(V3(s.0, 0, s.1)); return (q.x, q.z, s.2) }
         solid = [(25.4, -4.4, 0.55), (26.0, -4.4, 0.55), (26.6, -4.4, 0.55), (25.0, -6.7, 0.7), (25.8, -6.7, 0.7), (23.8, -3.7, 0.1), (27.6, -3.7, 0.1), (23.8, -5.6, 0.1), (27.6, -5.6, 0.1), (14.4, 1.2, 0.7), (30.4, 2.6, 0.95), (32.0, 4.0, 0.95), (28.4, 6.9, 0.5), (-8.2, -16, 1.5), (31.95, -26, 0.3), (34.05, -26, 0.3)] + [(8.4, -319, 1.3)].map(road2)
             + stride(from: Float(-9), through: -2.4, by: 1.3).map { road2(($0, -326.6, 1.6)) }
+        for (v, q, s) in [(.marta, Self.porch.marta, V3(-0.95, 0, 0.7)), (.sokol, Self.porch.sokol, V3(1.0, 0, 0.6)), (.mum, V3(15.6, 0, 6.6), V3(-1.05, 0, 0.55))] as [(Voice, V3, V3)] { people[v]!.at = q; people[v]!.stand = s; people[v]!.yaw = v == .sokol ? -0.35 : 0; people[v]!.body.root.simdPosition = q }
+        clash.isHidden = true; clash.renderingOrder = 6; R.add(clash)
         people[.sokol]!.body.tool = true; people[.sokol]!.body.root.add(garden.hoe)
         for (d, p) in zip(dogs, kennel) { d.root.simdPosition = p; d.root.simdEulerAngles.y = p.x < 4 ? 0.3 : -0.3; R.add(d.root) }
         // guiding arrow on the ground
@@ -178,7 +183,7 @@ final class VisitStage: Stage {
     private func stay() { guard let p = place else { return }; place = nil; guest = .away; stroll = 0; people[.dad] = p; p.body.root.simdPosition = p.at; p.body.root.simdEulerAngles.y = p.yaw }
     private func finish() {
         if talking == .dad, guest == .here { talking = nil; speaking = nil; guest = .leaving; if carrying { putDown(pos + Self.spin(V3(-0.75, 0, 0.55), yaw)) }; joy = 3.2; emit(.list(nil)); emit(.reward); return }
-        guard let v = talking else { return }; talking = nil; speaking = nil; met.insert(v); emit(.met(met))
+        guard let v = talking else { return }; talking = nil; speaking = nil; met.insert(v); if sokol == .welcomes { met.insert(.mum); sokol = .walks; emit(.toast("Say hello to everybody! 👋")) }; emit(.met(met))
         #if DEBUG
         if autopilot { print("MET", v, "taught", taught, "step", step, where_) }
         #endif
@@ -194,14 +199,14 @@ final class VisitStage: Stage {
     private func bring(_ v: Voice, _ q: V3, _ a: Float) { let p = Self.world(q), y = a + Self.quarter; if people[v]!.turn == 0 { people[v]!.turn = Self.quarter; people[v]!.stand = Self.spin(people[v]!.stand, Self.quarter) }
         people[v]!.at = p; people[v]!.yaw = y; people[v]!.body.root.simdPosition = p; people[v]!.body.root.simdEulerAngles.y = y }
     private func pose() { // everybody on and in front of the step
-        stay(); let c = Self.photoAt; endMatch(); step = .photo; talking = nil; pos = c + V3(-0.42, 0, 1.0); open = 1
+        stay(); toWork(); let c = Self.photoAt; endMatch(); step = .photo; talking = nil; pos = c + V3(-0.42, 0, 1.0); open = 1
         steps.isHidden = false
         for (v, x, y, z) in [(.agron, -1.76, 0.84, -4.3), (.lona, -0.88, 0.84, -4.3), (.astrit, 0, 0.84, -4.3), (.ndreca, 0.88, 0.84, -4.3), (.bekim, 1.76, 0.84, -4.3), (.gona, -2.0, 0.42, -3.62), (.marta, -0.95, 0.42, -3.6), (.sokol, 0, 0.42, -3.6), (.zef, 0.95, 0.42, -3.6), (.lulja, 2.0, 0.42, -3.62), (.dad, -1.42, 0, -2.75), (.mum, 1.42, 0, -2.75)] as [(Voice, Float, Float, Float)] { people[v]!.body.seated = false; people[v]!.body.root.simdPosition = c + V3(x, y, z + 0.0); people[v]!.body.root.simdEulerAngles.y = -x * 0.1 }
         pos = c + V3(-0.5, 0, -2.4); kian.root.simdPosition = c + V3(0.45, 0, -2.35); cat.root.simdPosition = c + V3(0, 0, -1.9); kian.root.simdEulerAngles.y = 0; cat.root.simdEulerAngles.y = 0; yaw = 0; arrow.isHidden = true; first = true
     }
     private func endMatch() { match?.root.removeFromParentNode(); match = nil; noar.grip = nil; kian.grip = nil; noar.gaze = nil; kian.gaze = nil; for p in people.values { p.body.root.simdEulerAngles = V3(0, p.yaw, 0); p.body.grip = nil; p.body.gaze = nil } }
     private func startMatch() { // on the lawn of the Malsija house, both families on the rope
-        stay()
+        stay(); toWork()
         endMatch(); start = 0; step = .tug; talking = nil; speaking = nil; near = nil; goal = nil; stick = .zero; met.formUnion(people.keys); arrow.isHidden = true; first = true; noar.setCrown(false)
         let m = TugOfWar(); match = m; scene.rootNode.addChildNode(m.root); for p in people.values { p.body.seated = false }; steps.isHidden = true; m.presenting = true; m.team = false
         pos = TugOfWar.at; m.place(bodies, cat, 0)
@@ -211,7 +216,7 @@ final class VisitStage: Stage {
         stay(); endMatch(); step = .free; speaking = nil; steps.isHidden = true; for (v, p) in people { p.body.root.simdPosition = p.at; p.body.root.simdEulerAngles.y = p.yaw; p.body.seated = v == .astrit }; pos = V3(3, 0, -5); yaw = 0; first = true; metres = nil; emit(.metres(nil))
     }
     /// Who or what the arrow points to
-    private var next: Voice? { switch step { case .home: Gurrakoc.hosts.filter { !met.contains($0) }.min { simd_distance(people[$0]!.at, pos) < simd_distance(people[$1]!.at, pos) }; case .gate: .dad; case .walk, .dajt: .beni; default: nil } }
+    private var next: Voice? { switch step { case .home: Gurrakoc.hosts.filter { !met.contains($0) && ($0 != .sokol || sokol == .works) }.min { simd_distance(people[$0]!.at, pos) < simd_distance(people[$1]!.at, pos) }; case .gate: .dad; case .walk, .dajt: .beni; default: nil } }
 
     private func run(_ c: Command) {
         switch c {
@@ -258,14 +263,14 @@ final class VisitStage: Stage {
         #if DEBUG
         if let s = lock.withLock({ let j = jump; jump = nil; return j }) { skip(s) }
         #endif
-        if start > 0 { start -= dt; if start <= 0 { begin(.mum) } }
+        if start > 0 { start -= dt; if start <= 0 { begin(.marta) } }
         // walking
         facing = Self.quarter * ease((-3 - pos.x) / 8) * (pos.x < -15 ? 1 : 1 - ease((abs(pos.z - 1) - 6) / 6)); let st = Self.spin(V3(stick.x, 0, stick.y), facing), here = Self.lane(pos)
         var want = SIMD2(st.x, st.z); if talking != nil || step == .photo || work != nil || joy > 0 || five != nil { want = .zero; goal = nil }; if bounce > 0 { want *= 0.45; goal = nil }
         if autopilot, talking == nil, let v = next, UserDefaults.standard.string(forKey: "at") != "harvest" || taught { let s = people[v]!.at + people[v]!.stand; let q = Self.lane(s); if here.z < -24 || step == .walk { let w = here.z > -22 && abs(here.x) > 0.8 ? Self.world(V3(0, 0, -17.4)) : Self.world(V3(clamp(q.x), 0, max(q.z, here.z - 12))); goal = SIMD2(w.x, w.z) } else { goal = SIMD2(s.x, s.z) } }
         #if DEBUG
         if autopilot, hand == .drive, rest == 0, bounce == 0, circuit.got == 0, UserDefaults.standard.string(forKey: "at") == "garage" { press += dt; if press > 0.5 { press = 0; act() } }
-        if talking == nil, let what = UserDefaults.standard.string(forKey: "at"), ["ball", "dogs", "garden"].contains(what), UserDefaults.standard.bool(forKey: "play") {
+        if talking == nil, let what = UserDefaults.standard.string(forKey: "at"), ["ball", "dogs", "garden", "coop"].contains(what), UserDefaults.standard.bool(forKey: "play") {
             if what == "ball", again <= 0, goals < 3 { let k = people[.bekim]!.at.z, to = V3(Self.mouth.x, 0, k > 8.2 ? Self.mouth.z0 + 0.5 : Self.mouth.z1 - 0.5), q = simd_normalize(V3(ballAt.x, 0, ballAt.z) - to), b = V3(ballAt.x, 0, ballAt.z), s = pos - b; goal = simd_dot(simd_normalize(s), q) > 0.93 ? SIMD2(b.x - q.x * 1.2, b.z - q.z * 1.2) : SIMD2(b.x + q.x * 1.7, b.z + q.z * 1.7) }
             else if hand != nil, rest == 0 { press += dt; if press > 0.6 { press = 0; act() } } else if what == "garden" { goal = SIMD2(min(pos.x + 0.6, 11.4), -27.95) } }
         if autopilot, talking == nil, !taught, guest == .away || guest == .coming, work == nil, joy <= 0, UserDefaults.standard.string(forKey: "at") == "harvest" {
@@ -288,6 +293,7 @@ final class VisitStage: Stage {
             pos = TugOfWar.at; m.place(bodies, cat, t)
         }
         gardening(dt, moved)
+        if let c = garden.coop.update(dt, t, pos, near: simd_distance(pos, V3(16.8, 0, -28)) < 26 && !posed) { emit(.sfx(c)) }
         visitor(dt); football(dt); family(dt); garden.root.isHidden = pos.x < -45; feet = 0
         // Noizy and Tayna wait beside the basket and go with Noar wherever he goes behind the house
         let back0 = pos.z < -17.2 && !posed
@@ -302,8 +308,8 @@ final class VisitStage: Stage {
         // people
         var closest: Voice?, best: Float = 2.5
         for (v, p) in people where !posed {
-            let d = simd_distance(pos, p.at); if d < (p.body.seated ? 2.5 : 2.1), d < best, !p.body.root.isHidden, v != .dad || guest == .away { best = d; closest = v }
-            let busy = v == .sokol && step == .home && talking != v && d > 3, to = remainder(atan2(pos.x - p.at.x, pos.z - p.at.z) - p.turn, 2 * .pi), face = d < 5 && !p.body.seated && !busy && !(v == .dad && stroll > 0) ? p.turn + to * 0.75 : p.yaw
+            let d = simd_distance(pos, p.at); if d < (p.body.seated ? 2.5 : 2.1), d < best, !p.body.root.isHidden, v != .dad || guest == .away, v != .sokol || sokol == .works { best = d; closest = v }
+            if five?.who == v { continue }; let busy = v == .sokol && (sokol == .walks || sokol == .works && step == .home && talking != v && d > 3), to = remainder(atan2(pos.x - p.at.x, pos.z - p.at.z) - p.turn, 2 * .pi), face = d < 5 && !p.body.seated && !busy && !(v == .dad && stroll > 0) ? p.turn + to * 0.75 : p.yaw
             p.body.root.simdEulerAngles.y = turn(p.body.root.simdEulerAngles.y, strolling(v) ? p.yaw : face, 4, dt)
         }
         if talking == nil, start <= 0, !posed, play == nil, five == nil {
@@ -312,10 +318,10 @@ final class VisitStage: Stage {
         }
         if let v = talking, let p = people[v] { let s = p.at + p.stand; pos = damp(pos, s, 5, dt); yaw = turn(yaw, simd_distance(pos, s) > 0.3 ? atan2(s.x - pos.x, s.z - pos.z) : p.turn + remainder(atan2(p.at.x - s.x, p.at.z - s.z) - p.turn, 2 * .pi) * 0.62, 7, dt) }
         for (v, p) in people { let far = simd_distance(p.body.root.simdPosition, pos) > 60; p.body.root.isHidden = far; if far { badges[v]!.isHidden = true; continue }
-            p.body.speed = v == .dad ? stroll : 1.1; p.body.bend = damp(p.body.bend, five?.who == v && !p.body.seated ? 0.75 : 0, 9, dt); p.body.mood = five?.who == v ? .five : driving && v == .dad ? .idle : cheering > 0 && !posed && talking == nil && simd_distance(p.at, pos) < 30 ? (v == .sokol || v == .marta ? .clap : v == .astrit ? .wave : .cheer) : strolling(v) ? .walk : v == .dad && stroll > 0 ? .run : speaking == v ? .talk : step == .tug ? (match?.mood(v) ?? .idle) : (step == .photo ? ([.gona, .lulja].contains(v) ? .wave : .idle) : (!met.contains(v) && talking == nil && simd_distance(p.at, pos) < 14 ? .wave : .idle)); p.body.update(dt, t + p.at.x)
+            p.body.speed = v == .dad ? stroll : v == .sokol && sokol == .walks ? 2.3 : 1.1; p.body.mood = five?.who == v ? .five : driving && v == .dad ? .idle : cheering > 0 && !posed && talking == nil && simd_distance(p.at, pos) < 30 ? (v == .sokol || v == .marta ? .clap : v == .astrit ? .wave : .cheer) : strolling(v) || v == .sokol && sokol == .walks ? .walk : v == .dad && stroll > 0 ? .run : speaking == v ? .talk : step == .tug ? (match?.mood(v) ?? .idle) : (step == .photo ? ([.gona, .lulja].contains(v) ? .wave : .idle) : (!met.contains(v) && talking == nil && simd_distance(p.at, pos) < 14 ? .wave : .idle)); p.body.update(dt, t + p.at.x)
             let show = !driving && !met.contains(v) && (v != .dad || guest == .away) && talking == nil && !posed && (step == .home ? Gurrakoc.hosts.contains(v) : v == next); let g = badges[v]!; g.isHidden = !show; g.simdPosition = p.at + V3(0, (p.body.seated ? 1.75 : 2.15) + sin(t * 3) * 0.08, 0); g.childNodes[0].simdEulerAngles = V3(.pi / 2, t * 2, 0) }
-        if let p = people[.sokol] { let on = step != .tug && step != .photo; garden.hoe.isHidden = !on; if on { p.body.grip = garden.dig(talking == .sokol ? 0 : t) } }
-        if step != .tug { noar.root.simdPosition = pos + V3(0, up + feet, 0); noar.root.simdEulerAngles.y = yaw }; noar.speed = play == nil ? moved * 1.1 : driving && !belted ? 4 : 0; aboard(dt); noar.deep = belted; noar.seated = play != nil && up > 0.1 || belted; noar.mood = five != nil ? .five : driving && !belted ? .run : joy > 0 && talking == nil ? .cheer : work != nil || play != nil ? .idle : bounce > 0 ? .jump : speaking == .noar && match?.tattoos != true ? .talk : step == .tug ? (match?.mood(.noar) ?? .idle) : (step == .photo ? .wave : moved > 0.5 ? .run : .idle); noar.update(dt, t); for (n, d) in [(kian.root, Float(1)), (cat.root, 2.2)] { let on = step != .tug && step != .photo && simd_distance(V3(n.simdPosition.x, 0, n.simdPosition.z), Garden.mat) < 1.5; n.simdPosition.y = on ? 0.42 + abs(sin(t * 3.4 + d)) * 0.7 : (step == .tug || step == .photo ? n.simdPosition.y : 0) }
+        if let p = people[.sokol] { let on = step != .tug && step != .photo && sokol == .works && five?.who != .sokol; garden.hoe.isHidden = !on; if !on, !posed { p.body.grip = nil }; if on { p.body.grip = garden.dig(talking == .sokol ? 0 : t) } }
+        if step != .tug { noar.root.simdPosition = pos + V3(0, up + feet, 0); noar.root.simdEulerAngles.y = yaw }; noar.speed = play == nil ? moved * 1.1 : driving && !belted ? 4 : 0; aboard(dt); noar.deep = belted; noar.seated = play != nil && up > 0.1 || belted; noar.mood = five != nil ? (five!.time > 1.35 ? .cheer : .five) : driving && !belted ? .run : joy > 0 && talking == nil ? .cheer : work != nil || play != nil ? .idle : bounce > 0 ? .jump : speaking == .noar && match?.tattoos != true ? .talk : step == .tug ? (match?.mood(.noar) ?? .idle) : (step == .photo ? .wave : moved > 0.5 ? .run : .idle); noar.update(dt, t); for (n, d) in [(kian.root, Float(1)), (cat.root, 2.2)] { let on = step != .tug && step != .photo && simd_distance(V3(n.simdPosition.x, 0, n.simdPosition.z), Garden.mat) < 1.5; n.simdPosition.y = on ? 0.42 + abs(sin(t * 3.4 + d)) * 0.7 : (step == .tug || step == .photo ? n.simdPosition.y : 0) }
         if belted { noar.tool = true; noar.grip = merc.hands(Self.seat) } else if case .swing = play { noar.tool = true; noar.grip = (V3(-0.27, 1.05, 0.02), V3(0.27, 1.05, 0.02)) } else if noar.tool { noar.tool = false; noar.grip = nil }
         if case let .swing(a) = play { noar.root.simdEulerAngles.x = -sin(a * 2.1) * 0.55 } else if let (k, u) = noar.trick { // round his middle, not round his feet
             let w = ease(clamp01((u - 0.1) / 0.8)), a: Float = switch k { case .front: 2 * .pi * w; case .back: -2 * .pi * w; case .superman: 1.32 * ease(min(1, min(u, 1 - u) * 4)); default: 0 }, c = V3(0, 0.66, 0)
@@ -323,7 +329,7 @@ final class VisitStage: Stage {
         } else if step != .tug { noar.root.simdEulerAngles = V3(0, noar.root.simdEulerAngles.y, 0) } else { noar.root.simdEulerAngles.x = 0 }
         // Kian and Miu
         var ks: Float = 0; let back = V3(sin(yaw), 0, cos(yaw)) * -1, side = V3(back.z, 0, -back.x)
-        if driving { cat.running = false } else if !posed { if [.walk, .dajt, .free].contains(step) { if simd_distance(kian.root.simdPosition, pos) > 14 { kian.root.simdPosition = pos + back * 6 }; ks = follow(kian.root, talking.map { people[$0]!.at + people[$0]!.stand * 0.5 + Self.spin(V3(0, 0, -0.75), people[$0]!.turn) } ?? (pos + side * 0.95 + back * 0.5), dt, 6.6); if ks < 0.4 { kian.root.simdEulerAngles.y = turn(kian.root.simdEulerAngles.y, talking.map { people[$0]!.turn + 0.2 } ?? yaw, 5, dt) } } 
+        if driving { cat.running = false } else if !posed { if [.walk, .dajt, .free].contains(step) { if simd_distance(kian.root.simdPosition, pos) > 14 { kian.root.simdPosition = pos + back * 6 }; ks = follow(kian.root, five.map { _ in pos + back * 0.55 + Self.spin(V3(0, 0, -0.75), facing) } ?? talking.map { people[$0]!.at + people[$0]!.stand * 0.5 + Self.spin(V3(0, 0, -0.75), people[$0]!.turn) } ?? (pos + side * 0.95 + back * 0.5), dt, 6.6); if ks < 0.4 { kian.root.simdEulerAngles.y = turn(kian.root.simdEulerAngles.y, talking.map { people[$0]!.turn + 0.2 } ?? yaw, 5, dt) } } 
             if simd_distance(cat.root.simdPosition, pos) > 14 { cat.root.simdPosition = pos + back * 5 }; let cs = follow(cat.root, talking.map { people[$0]!.at + Self.spin(V3(Self.spin(people[$0]!.stand, -people[$0]!.turn).x < 0 ? 0.95 : -0.95, 0, people[$0]!.body.seated ? 1.0 : 0.45), people[$0]!.turn) } ?? (pos - side * 0.85 + back * 0.55), dt, 6.6); cat.running = cs > 0.6 } else { cat.running = false }
         kian.speed = ks * 1.1; kian.deep = driving; kian.seated = driving; kian.mood = driving ? (cheering > 0 ? .wave : .idle) : speaking == .kian ? .talk : step == .tug ? (match?.mood(.kian) ?? .idle) : step == .photo ? .cheer : ks > 0.6 ? .run : (step == .gate || step == .home ? .wave : .idle); kian.update(dt, t + 0.6); cat.update(dt, t)
         road(dt); show(dt)
@@ -439,10 +445,29 @@ final class VisitStage: Stage {
         cheering = max(0, cheering - dt)
         if athome, talking == nil { for v in strolls.keys { guard var s = strolls[v], var p = people[v], p.at.x > -14 else { continue }; if s.wait > 0 { s.wait -= dt; strolls[v] = s; continue }; guard strolling(v), cheering <= 0 else { continue }
             let d = s.way[s.to] - p.at, l = simd_length(d); if l < 0.12 { s.to = (s.to + 1) % s.way.count; s.wait = 4 + Float(s.to) * 2.5; p.yaw = 0; strolls[v] = s } else { p.at += d / l * min(l, 1.05 * dt); p.yaw = atan2(d.x, d.z); p.body.root.simdPosition = p.at }; people[v] = p } }
-        guard var f = five, let p = people[f.who] else { return }; let old = f.time; f.time += dt; five = f
-        var d = pos - p.at; d.y = 0; let l = max(simd_length(d), 0.01); pos = damp(pos, p.at + d / l * 1.02, 8, dt); yaw = turn(yaw, atan2(-d.x, -d.z), 14, dt); p.body.root.simdEulerAngles.y = turn(p.body.root.simdEulerAngles.y, atan2(d.x, d.z), 14, dt)
-        if old < 0.45, f.time >= 0.45 { emit(.sfx("clap")); emit(.toast("High five! 🖐️")); if fived.insert(f.who).inserted { emit(.coins(2)) } }; if f.time > 1.0 { five = nil }
+        lead(dt)
+        guard var f = five, let p = people[f.who] else { clash.isHidden = true; return }; let old = f.time; f.time += dt; five = f; let u = f.time, hit: Float = 0.95
+        // Noar stands at their side of the camera, both turned to each other; the hands meet above his shoulder
+        let own = Self.spin(p.stand, -p.turn), d = Self.spin(V3(own.x < 0 ? -1 : 1, 0, 0), p.turn), up = V3(0, 1, 0)
+        let mine = noar.arm * 0.74, wrist = noar.shoulder + noar.arm * 0.5, gap = mine + 0.06 + (p.body.seated ? 0.62 : p.body.arm * 0.72)
+        pos = damp(pos, p.at + d * gap, 9, dt); let m = p.at + d * gap; yaw = turn(yaw, simd_distance(pos, m) > 0.35 ? atan2(m.x - pos.x, m.z - pos.z) : atan2(-d.x, -d.z), 13, dt); p.body.root.simdEulerAngles.y = turn(p.body.root.simdEulerAngles.y, p.body.seated ? p.yaw + (own.x < 0 ? -0.6 : 0.6) : atan2(d.x, d.z), 11, dt)
+        let meet = m - d * (mine + 0.03) + up * wrist, back = ease((u - 0.3) / 0.35), go = pow(clamp01((u - 0.72) / (hit - 0.72)), 2), off = ease((u - hit - 0.09) / 0.2), down = ease((u - hit - 0.3) / 0.4)
+        for (n, s, tall) in [(noar, Float(1), Float(0)), (p.body, -1, 1)] as [(Noar, Float, Float)] {
+            let at = n.root.simdConvertPosition(meet + d * s * 0.03, from: nil), ready = V3(-0.2 - 0.06 * tall, at.y + 0.04, at.z * 0.3), after = at + V3(-0.05, 0.05, -0.12)
+            n.high = lerp(lerp(lerp(lerp(n.rest, ready, back), at, go), after, off), n.rest, down)
+        }
+        if old < hit, u >= hit { emit(.sfx("clap")); emit(.toast("High five! 🖐️")); if fived.insert(f.who).inserted { emit(.coins(2)) } }
+        let k = clamp01((u - hit) / 0.35); clash.isHidden = u < hit || k >= 1; clash.simdPosition = meet + up * 0.08 + Self.spin(V3(0, 0, -0.16), p.turn); clash.simdScale = V3(repeating: 0.35 + k * 0.9); clash.opacity = CGFloat(1 - k)
+        if u > 2.3 { five = nil; noar.high = nil; p.body.high = nil }
     }
+    /// Grandfather Sokol goes ahead into his garden after the welcome
+    private func lead(_ dt: Float) {
+        guard sokol == .walks, var p = people[.sokol] else { return }; if posed { toWork(); return }
+        let w = via(Garden.sokol, from: p.at), v = V3(w.x - p.at.x, 0, w.z - p.at.z), l = simd_length(v); if simd_distance(p.at, Garden.sokol) < 0.2 { toWork(); return }
+        guard talking == nil || simd_distance(p.at, pos) > 3 else { return }
+        p.at += v / max(l, 0.01) * min(l, 2.5 * dt); p.yaw = atan2(v.x, v.z); p.body.root.simdPosition = p.at; people[.sokol] = p
+    }
+    private func toWork() { guard sokol != .works else { return }; sokol = .works; people[.sokol]!.at = Garden.sokol; people[.sokol]!.yaw = -0.15; people[.sokol]!.stand = V3(-1.25, 0, 0.75); if !posed { people[.sokol]!.body.root.simdPosition = Garden.sokol } }
     // MARK: the harvest
     private func putDown(_ p: V3) { carrying = false; basketAt = V3(p.x, 0, p.z); noar.carry = nil }
     /// A finger on the basket or on something to pick: go there and do it
@@ -462,7 +487,7 @@ final class VisitStage: Stage {
         case .water: if let h = garden.dry(pos) { work = (nil, h, 0); watering = true }
         case .drive: from = pos; kianAt = kian.root.simdPosition; play = .board(0); hum = 0
         case .fetch: if let i = dogs.indices.min(by: { simd_distance(dogs[$0].root.simdPosition, pos) < simd_distance(dogs[$1].root.simdPosition, pos) }) { fetch = (i, false, pos + V3(0, 1.1, 0), V3(sin(yaw) * 6.5, 4.2, cos(yaw) * 6.5)); emit(.sfx("swish")) }
-        case .pick: if let i = wish ?? garden.ripe(pos), garden.crops[i].ripe { work = (i, nil, 0); garden.hold(i) }; wish = nil
+        case .pick: if let i = taught ? wishEgg : wish ?? garden.ripe(pos), garden.crops[i].ripe { work = (i, nil, 0); garden.hold(i) }; wish = nil
         case nil: break
         }
     }
@@ -476,6 +501,7 @@ final class VisitStage: Stage {
             if !carrying, simd_distance(pos, basketAt) < 1.7 { now = .take }
             else if carrying, let i = wish.flatMap({ simd_distance(garden.crops[$0].at, pos) < 1.25 ? $0 : nil }) ?? garden.ripe(pos) { now = .pick(garden.crops[i].kind) }
         }
+        if free, now == nil, taught, let i = garden.egg(pos) { wishEgg = i; now = .pick(.egg) }
         if free, now == nil { if garden.dry(pos) != nil { now = .water } else if garden.hole(pos) != nil { now = .plant } else if athome, five == nil, guest == .away, merc.distance(pos) < 2.7 { now = .drive }
             else if five == nil, !carrying, near == nil, fetch == nil, pos.z < -18, still > 0.5, let d = dogs.first(where: { simd_distance($0.root.simdPosition, pos) < 2.4 }), Garden.bed(pos) == nil { now = .fetch(d === dogs[0] ? "Noizy" : "Tayna") } }
         still = moved < 0.3 ? still + dt : 0
@@ -485,7 +511,7 @@ final class VisitStage: Stage {
         if now != hand { hand = now; emit(.hand(now)) }
         if wantsBasket, now == .take, moved < 3 || simd_distance(pos, basketAt) < 1.2 { act() }
         if let i = wish { if !garden.crops[i].ripe { wish = nil } else if free, simd_distance(garden.crops[i].at, pos) < 1.1 { act() } }
-        garden.grow(dt, t, target: free && carrying && !taught ? wish ?? garden.ripe(pos) : nil)
+        garden.grow(dt, t, target: free && carrying && !taught ? wish ?? garden.ripe(pos) : free && taught ? garden.egg(pos) : nil)
         // the basket on the ground or in his hand
         let grip = V3(-0.4, 0.74 + (moved > 0.5 ? sin(t * 11) * 0.025 : 0), 0.05), size: Float = carrying ? 0.6 : 0.95, k = damp(garden.basket.simdScale.x, size, 9, dt)
         garden.basket.simdScale = V3(repeating: k); noar.carry = carrying ? grip : nil
@@ -505,7 +531,8 @@ final class VisitStage: Stage {
         if let i = w.crop {
             if u > 0.42, u < 0.95 { let c = garden.crops[i], g = ease((u - 0.42) / 0.14); c.fruit.simdPosition = lerp(c.home, noar.handL.simdWorldPosition - V3(0, c.kind == .tomato ? 0.32 : 0.1, 0), g); c.fruit.simdScale = V3(repeating: lerp(1, c.kind == .pumpkin ? 0.55 : 0.6, g)) }
             if old <= 0.42, u > 0.42 { emit(.sfx("tap")) }
-            if old < 0.95, u >= 0.95 { garden.drop(i); emit(.sfx("coin")); emit(.list(garden.got)); let f = garden.crops[i].kind; for d in dogs { d.happy = 0.9 }; if !garden.needs(f), !garden.done { emit(.toast("All the \(f.many)! \(f.icon) ✅")) } }
+            if old < 0.95, u >= 0.95, taught { garden.free(i, gone: true); eggs += 1; emit(.sfx("coin")); emit(.coins(2)); emit(.toast("A fresh egg! 🥚 \(eggs)")) }
+            else if old < 0.95, u >= 0.95 { garden.drop(i); emit(.sfx("coin")); emit(.list(garden.got)); let f = garden.crops[i].kind; for d in dogs { d.happy = 0.9 }; if !garden.needs(f), !garden.done { emit(.toast("All the \(f.many)! \(f.icon) ✅")) } }
         } else if let h = w.hole, old < 0.5, u >= 0.5 { garden.plant(h); emit(.sfx("power")); emit(.coins(5)); if garden.planted == 6 { emit(.toast("Six tomato plants! Well done! 🍅")) } }
         if u > 1.2 { work = nil }
     }
@@ -518,7 +545,7 @@ final class VisitStage: Stage {
         let e: Float = 0.35, x0 = 5.3 - e, x1 = 23.7 + e, z0 = -17.7 - e, z1 = -8.6 + e // the house
         if pos.x > x0, pos.x < x1, pos.z > z0, pos.z < z1 { let d = [pos.x - x0, x1 - pos.x, pos.z - z0, z1 - pos.z], m = d.min()!; if m == d[0] { pos.x = x0 } else if m == d[1] { pos.x = x1 } else if m == d[2] { pos.z = z0 } else { pos.z = z1 } }
         if pos.z < -17.6, play == nil { pos = Garden.push(pos, 0.32) }
-        guard talking == nil, !posed else { return }
+        guard talking == nil, five == nil, !posed else { return }
         let crate: (Float, Float, Float) = (basketAt.x, basketAt.z, carrying ? Float(-1) : Float(0.45))
         for (x, z, r) in solid + [crate] + (pos.z > 13 ? circuit.solids : []) + (merc.pos.z > -9 ? [Float(-1.35), 0, 1.35].map { let c = merc.at(V3(0, 0, $0)); return (c.x, c.z, Float(0.85)) } : []) + people.values.map({ ($0.at.x, $0.at.z, 0.75) }) { let d = SIMD2(pos.x - x, pos.z - z), l = simd_length(d); if l < r + 0.25 { let q = l < 0.01 ? SIMD2<Float>(1, 0) : d / l; pos.x = x + q.x * (r + 0.25); pos.z = z + q.y * (r + 0.25) } }
     }
@@ -547,10 +574,11 @@ final class VisitStage: Stage {
         if !posed, !driving, bounce == 0, talking == nil, start <= 0, joy <= 0, let to = lead { let d = via(to) - pos, l = max(simd_length(d), simd_distance(to, pos)); arrow.isHidden = l < (carrying ? 1.2 : 2.6); arrow.simdPosition = pos + d / max(simd_length(d), 0.1) * (1.05 + sin(t * 5) * 0.12) + V3(0, 0.07, 0); arrow.simdEulerAngles.y = atan2(d.x, d.z) } else { arrow.isHidden = true }
         let k: Float = here.z < -24 ? 1 : 0; var e = pos + Self.spin(V3(-here.x * 0.18 * k, 4.3 + up * 0.3, 7.6), turn), a = pos + Self.spin(V3(-here.x * 0.1 * k, 0.7 + up * 0.5, -1.6), turn)
         if let v = talking, let p = people[v] { let c = p.at + p.stand * 0.5; e = c + Self.spin(V3(sin(t * 0.3) * 0.15, 1.75, 4.6), p.turn); a = c + V3(0, p.body.seated ? 0.3 : 0.42, 0) }
+        if talking == .marta, sokol == .welcomes { let c = V3(12.35, 0, 5.7); e = c + V3(sin(t * 0.3) * 0.12, 1.6, 5.7); a = c + V3(0, 0.62, 0) }
         if step == .photo, !steps.isHidden { let c = Self.photoAt; e = c + V3(sin(t * 0.3) * 0.2, 2.6, 5.9); a = c + V3(0, 0.45, -3) }
         var glide: Float?; if step == .tug, let m = match { let v = m.view(t, screen); (e, a) = (v.0, v.1); glide = v.2 }
         if bounce > 0 { e = Garden.mat + V3(0, 2.6 + up * 0.25, 7.0); a = Garden.mat + V3(0, 1.0 + up * 0.62, 0) }
-        if let f = five, let p = people[f.who] { let c = (pos + p.at) / 2; e = c + Self.spin(V3(0.3, 1.9, 4.3), turn); a = c + V3(0, 0.75, 0) }
+        if let f = five, let p = people[f.who] { let c = (pos + p.at) / 2; e = c + Self.spin(V3(0.25, 1.45, 3.7), p.turn); a = c + V3(0, 0.82, 0) }
         if driving { // behind the car; while it stands in the garage from the yard, and round its left side when it comes out
             let f = merc.ahead, k = lerp(1, ease((merc.pos.z - 1) / 9), ease(f.z * 3)), b = merc.yaw + .pi * k, d: Float = 6.4 + abs(merc.speed) * 0.09
             e = merc.pos + V3(sin(b) * d, 2.5, cos(b) * d); a = merc.pos + f * lerp(-0.2, 3.4, k) + V3(0, 0.85, 0); glide = 6 }
@@ -562,7 +590,7 @@ final class VisitStage: Stage {
     var where_: String { String(format: "pos %.1f %.1f", pos.x, pos.z) }
     var debugSkip: String? { didSet { if let s = debugSkip { lock.withLock { jump = s } } } }
     func skip(_ s: String) {
-        met = Set(Gurrakoc.hosts + [.mum]); start = 0
+        met = Set(Gurrakoc.hosts + [.mum]); start = 0; toWork()
         switch s {
         case "gate": step = .gate; pos = Self.world(V3(0, 0, -13))
         case "astrit": step = .home; met.remove(.astrit); pos = V3(24, 0, 1)
@@ -576,11 +604,12 @@ final class VisitStage: Stage {
         case "swing": step = .free; pos = V3(27, 0, -22); goal = SIMD2(27, -24.4)
         case "slide": step = .free; pos = V3(31, 0, -27.5); goal = SIMD2(33, -27.1)
         case "jump": step = .free; pos = V3(22.6, 0, -23.4)
-        case "house": start = 99
+        case "house": start = 99; sokol = .welcomes
         case "garage": step = .free; pos = V3(7.4, 0, -4.5); goal = SIMD2(7.4, -8)
         case "drive": step = .free; play = .drive; kianAt = pos; emit(.ride(true))
         case "ball": step = .free; pos = V3(-1.8, 0, 8.2); goal = SIMD2(-9, 8.3)
-        case "five": step = .free; pos = V3(20, 0, 4.4); five = (.gona, 0)
+        case "five": step = .free; let v = Voice(rawValue: UserDefaults.standard.string(forKey: "who") ?? "gona")!; pos = people[v]!.at + people[v]!.stand * 1.3; five = (v, -1.2)
+        case "coop": step = .free; taught = UserDefaults.standard.bool(forKey: "play"); pos = V3(17.0, 0, -24.6); goal = SIMD2(17.4, -28.8)
         case "dogs": step = .free; pos = V3(20, 0, -27)
         default: met.insert(.dad); step = .walk; bring(.mum, V3(0.35, 0, -319.1), -0.1); pos = Self.world(V3(0, 0, s == "road" ? -60 : s == "sheep" ? -155 : -304)); if s == "photo" { pose() }
         }

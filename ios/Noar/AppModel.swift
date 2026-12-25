@@ -152,7 +152,7 @@ final class AppModel: ObservableObject {
     private func on(_ e: VisitStage.Event) {
         guard screen == .visit || veil else { return }
         switch e {
-        case let .talk(v, f): aside = nil; visit.babi = false; visit.with = v; visit.lines = Gurrakoc.talk(v, flowers: f); visit.line = 0; if v == .lulja { Sound.shared.play("meow", 0.3) }; readLine()
+        case let .talk(v, f): aside = nil; visit.babi = false; visit.with = v; visit.lines = v == .marta && visit.met.isEmpty ? Gurrakoc.welcome : Gurrakoc.talk(v, flowers: f); visit.line = 0; if v == .lulja { Sound.shared.play("meow", 0.3) }; readLine()
         case .garden: aside = nil; visit.with = .dad; visit.lines = Gurrakoc.garden; visit.line = 0; visit.babi = true; readLine()
         case let .list(l): withAnimation(.spring) { visit.list = l }
         case let .hand(h): visit.hand = h
@@ -163,6 +163,7 @@ final class AppModel: ObservableObject {
         case let .bed(b): visit.bed = b
             if let b, !visit.told.contains(b) { visit.told.insert(b); switch b { case let .fruit(f): narrator.say("\(f.many.capitalized)! \(f.fact)", .sokol); case .own: narrator.say(Gurrakoc.ownBed, .sokol) } }
         case .reward: // the prize for a full basket
+            visit.taught = true
             p.coins += 50; p.hats.insert(.prize); p.hat = .prize; p.outfit.cap = .none; visitStage?.send(.reward(p.outfit, .prize)); Sound.shared.play("win"); narrator.say("You are a real gardener now, Noar! This hat is for you.", .dad); withAnimation(.spring) { visit.reward = true }
             if Debug.auto { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.visit.reward = false } }
         case let .near(v): visit.near = v
@@ -178,7 +179,7 @@ final class AppModel: ObservableObject {
         }
     }
     func readLine() {
-        guard visit.lines.indices.contains(visit.line) else { return }; let l = visit.lines[visit.line]; visitStage?.send(.speaker(l.who)); if l.flag, visit.game { visitStage?.send(.crown); Sound.shared.play("win"); p.coins += 100 } else if l.flag, let w = visit.with { visitStage?.send(.flag(w)); Sound.shared.play("swish", 0.6) }; if l.ink { visitStage?.send(.tattoos); Sound.shared.play("win") }; narrator.say(l.text, l.who)
+        guard visit.lines.indices.contains(visit.line) else { return }; let l = visit.lines[visit.line]; if visit.with == .marta, visit.met.isEmpty { if l.text.hasPrefix("We have chickens") { Sound.shared.play("cluck", 0.7) } else if l.text.hasPrefix("We have two dogs") { Sound.shared.play("bark", 0.6) } }; visitStage?.send(.speaker(l.who)); if l.flag, visit.game { visitStage?.send(.crown); Sound.shared.play("win"); p.coins += 100 } else if l.flag, let w = visit.with { visitStage?.send(.flag(w)); Sound.shared.play("swish", 0.6) }; if l.ink { visitStage?.send(.tattoos); Sound.shared.play("win") }; narrator.say(l.text, l.who)
         if Debug.auto { let k = visit.line, w = visit.with, ph = visit.photo, t0 = visit.lines.first?.text; DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [self] in if screen == .visit, visit.line == k, visit.with == w, visit.photo == ph, visit.lines.first?.text == t0, !visit.lines.isEmpty { nextLine() } } }
     }
     func nextLine() {

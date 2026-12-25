@@ -9,21 +9,23 @@ final class Garden {
     private var swings: [SCNNode] = [], young: [SCNNode] = [], grown = [Float](repeating: -1, count: 6)
     private(set) var planted = 0
     private var cloth0 = SCNNode(), wet = [Bool](repeating: false, count: 6), drops: [SCNNode] = []
+    let coop = Coop()
     let jug = SCNNode() // the watering can in his hand
-    enum Fruit: String, CaseIterable { case tomato, carrot, strawberry, cabbage, pumpkin
-        var icon: String { switch self { case .tomato: "🍅"; case .carrot: "🥕"; case .strawberry: "🍓"; case .cabbage: "🥬"; case .pumpkin: "🎃" } }
+    enum Fruit: String, CaseIterable { case tomato, carrot, strawberry, cabbage, pumpkin, egg
+        var icon: String { switch self { case .tomato: "🍅"; case .carrot: "🥕"; case .strawberry: "🍓"; case .cabbage: "🥬"; case .pumpkin: "🎃"; case .egg: "🥚" } }
         var title: String { switch self { case .tomato: "tomatoes"; case .strawberry: "strawberries"; default: rawValue } }
-        var albanian: String { switch self { case .tomato: "domate"; case .carrot: "karotë"; case .strawberry: "luleshtrydhe"; case .cabbage: "lakër"; case .pumpkin: "kungull" } }
+        var albanian: String { switch self { case .tomato: "domate"; case .carrot: "karotë"; case .strawberry: "luleshtrydhe"; case .cabbage: "lakër"; case .pumpkin: "kungull"; case .egg: "vezë" } }
         /// What Grandfather Sokol tells about it
         var fact: String { switch self {
             case .tomato: "A tomato starts green. When it is red all over, it is ripe, and then we pick it."
             case .carrot: "The orange part grows under the ground. Only the green leaves look out!"
             case .strawberry: "Look closely! A strawberry wears its seeds on the outside."
             case .cabbage: "A cabbage is a big ball of leaves, all hugging each other."
-            case .pumpkin: "A pumpkin grows on a long plant that crawls along the ground." } }
+            case .pumpkin: "A pumpkin grows on a long plant that crawls along the ground."
+            case .egg: "Hens lay their eggs in soft straw. An egg can break, so take it very gently!" } }
         var many: String { switch self { case .tomato: "tomatoes"; case .strawberry: "strawberries"; default: rawValue + "s" } }
         /// Grandfather Sokol's list
-        var wanted: Int { switch self { case .tomato, .carrot: 3; case .strawberry: 2; case .cabbage, .pumpkin: 1 } } }
+        var wanted: Int { switch self { case .tomato, .carrot, .egg: 3; case .strawberry: 2; case .cabbage, .pumpkin: 1 } } }
     struct Crop { let kind: Fruit, at: V3, home: V3, fruit: SCNNode; var grown: Float = 1, wait: Float = 0, held = false, row = -1; var ripe: Bool { grown >= 1 && wait <= 0 && !held } }
     static let home = V3(4.75, 0, -20.2) // where the path ends, so he sees the basket at once
     static let meet = V3(3.6, 0, -19.9) // where Babi John waits
@@ -120,9 +122,11 @@ final class Garden {
                 case .carrot: crop(k, carrot, p + V3(0, 0.04, 0)); let q = carrot.clone(); q.simdPosition = p + V3(0.2, 0.0, -0.45); q.simdScale = V3(repeating: 0.8); green.add(q)
                 case .strawberry: still(leaves, p, 1.15); crop(k, berries, p); still(leaves, p + V3(0.2, 0, -0.45), 0.9)
                 case .cabbage: crop(k, cabbage, p); still(cabbage, p + V3(0.3, 0, -0.48), 0.8)
-                case .pumpkin: still(leaves, p + V3(0.45, -0.06, -0.35), 1.3); crop(k, pumpkin, p) } }
+                case .pumpkin: still(leaves, p + V3(0.45, -0.06, -0.35), 1.3); crop(k, pumpkin, p)
+                case .egg: break } }
         }
-        root.add(green.flattenedClone())
+        for p in Coop.nests { crop(.egg, Coop.egg(), p) }
+        root.add(green.flattenedClone(), coop.root)
         // the basket, and what lands in it
         let wicker = Mats.solid(hex(0xc08a48), rough: 0.95), tube = SCNTube(innerRadius: 0.42, outerRadius: 0.47, height: 0.4), rim = SCNTorus(ringRadius: 0.46, pipeRadius: 0.045), arch = SCNTorus(ringRadius: 0.44, pipeRadius: 0.03), floor = SCNCylinder(radius: 0.43, height: 0.2), kit = SCNNode()
         for g in [tube, rim, arch] as [SCNGeometry] { g.materials = [wicker] }; floor.materials = [dark]
@@ -186,10 +190,10 @@ basket.add(kit.flattenedClone()); basket.simdPosition = Self.home; mark.isHidden
     func plant(_ i: Int) { grown[i] = 0; young[i].isHidden = false; planted += 1 }
     private static func flat(_ a: V3, _ b: V3) -> Float { simd_length(SIMD2(a.x - b.x, a.z - b.z)) }
     /// The bed he stands at
-    static func bed(_ p: V3) -> Bed? { func gap(_ b: Bed) -> Float { simd_length(SIMD2(max(b.x0 - p.x, 0, p.x - b.x1), max(b.z0 - p.z, 0, p.z - b.z1))) }; return beds.filter { gap($0) < 0.85 }.min { gap($0) < gap($1) } }
+    static func bed(_ p: V3) -> Bed? { func gap(_ b: Bed) -> Float { simd_length(SIMD2(max(b.x0 - p.x, 0, p.x - b.x1), max(b.z0 - p.z, 0, p.z - b.z1))) }; return (beds + [Coop.house]).filter { gap($0) < 0.85 }.min { gap($0) < gap($1) } }
     /// Nobody walks on the beds
     static func push(_ p: V3, _ r: Float) -> V3 {
-        for b in blocks where p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r {
+        for b in blocks + [Coop.house] where p.x > b.x0 - r && p.x < b.x1 + r && p.z > b.z0 - r && p.z < b.z1 + r {
             let d = [p.x - b.x0 + r, b.x1 + r - p.x, p.z - b.z0 + r, b.z1 + r - p.z], m = d.min()!
             return m == d[0] ? V3(b.x0 - r, p.y, p.z) : m == d[1] ? V3(b.x1 + r, p.y, p.z) : m == d[2] ? V3(p.x, p.y, b.z0 - r) : V3(p.x, p.y, b.z1 + r) }
         return p
@@ -211,6 +215,8 @@ basket.add(kit.flattenedClone()); basket.simdPosition = Self.home; mark.isHidden
     /// What a finger points at: the crop closest to the line from the camera
     func touched(_ o: V3, _ d: V3) -> Int? { crops.indices.filter { crops[$0].ripe && Self.off(crops[$0].home + V3(0, 0.3, 0), o, d) < 0.6 }.min { Self.off(crops[$0].home + V3(0, 0.3, 0), o, d) < Self.off(crops[$1].home + V3(0, 0.3, 0), o, d) } }
     static func off(_ p: V3, _ o: V3, _ d: V3) -> Float { let v = p - o; return simd_length(v - d * simd_dot(v, d)) }
+    /// An egg to take, whether it is on the list or not
+    func egg(_ p: V3) -> Int? { crops.indices.filter { crops[$0].kind == .egg && crops[$0].ripe && simd_distance(crops[$0].at, p) < 1.3 }.min { simd_distance(crops[$0].at, p) < simd_distance(crops[$1].at, p) } }
     func hold(_ i: Int) { crops[i].held = true }
     /// It is in the basket now
     func drop(_ i: Int) {

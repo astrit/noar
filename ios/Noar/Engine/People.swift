@@ -141,8 +141,9 @@ final class Noar {
     var deep = false // sits low, legs forward, as in a car
     var tool = false // holds something at `grip` while standing
     var grip: (V3, V3)? // where the hands hold the rope: right, left, in the root's space
+    var high: V3? // where the right wrist goes for a high five, in the root's space
     var gaze: SIMD2<Float>? // look sideways and up
-    private var hopped = false
+    private var hopped = false, palm: Float = 0
     private var last: Mood = .idle, wings: [SCNNode] = [], hatNode: SCNNode?, crown: SCNNode?, hat: Hat = .none, fist = false, blink: Float = 2, lid: Float = 0, squint: Float = 0, open: Float = 0, look = SIMD2<Float>(0, 0), k: Float, seed: Float
 
     init(hat: Hat = .none, who w: Who = .noar) {
@@ -259,8 +260,10 @@ final class Noar {
             phase += dt * (3.4 + speed * 2.6); let s = sin(phase), co = cos(phase)
             lR = V3(-s * 0.5 - 0.04, 0, -0.02); lL = V3(s * 0.5 - 0.04, 0, 0.02); sR = V3(max(0, co) * 0.8 + 0.06, 0, 0); sL = V3(max(0, -co) * 0.8 + 0.06, 0, 0)
             aR = V3(s * 0.42, 0, -0.12); aL = V3(-s * 0.42, 0, 0.12); fR = V3(-0.35, 0, 0); fL = fR; b = V3(0.03, s * 0.05, 0); c = V3(0, -s * 0.09, 0); h.y = sin(t * 0.7) * 0.2; y = -0.015 - abs(s) * 0.02; rate = 16
-        case .five: // the right hand goes up and claps against another one
-            let q = ease(min(moodTime / 0.38, 1)), z = max(0, 1 - abs(moodTime - 0.45) * 6); aR = V3(-1.9 * q - z * 0.35, 0.1, -0.25); fR = V3(-0.75 * q + z * 0.5, 0, 0); aL = V3(0.25, 0, 0.3); c.x = z * 0.1; h.x = -0.1; rate = 20; wide = 1; talk = 0.4
+        case .five: // the right hand follows `high`; a grown-up goes down on one knee
+            let br = sin(t * 1.9); c = V3(br * 0.015, 0.1, 0); h = V3(-0.06, 0, 0.04); aL = V3(0.05, 0, 0.16); aR = V3(-0.3, 0, -0.2); fR = V3(-0.7, 0, 0); rate = 10; wide = 1; talk = 0.3
+            if seated { lR = V3(-1.5, 0, -0.1); lL = V3(-1.5, 0, 0.1); sR = V3(1.5, 0, 0); sL = sR; y = (0.6 / Bones.unit - bones.hip) / k; h.x = 0.1 }
+            else if who != .noar, who != .kian { let shin = abs(bones.knee.y); lR = V3(-1.5, 0, -0.06); sR = V3(1.5, 0, 0); lL = V3(0.05, 0, 0.05); sL = V3(1.56, 0, 0); y = (shin + 0.045 / Bones.unit - bones.hipJoint.y) / k; b.x = 0.06; aL = V3(-0.5, 0, 0.05); fL = V3(-0.12, 0, 0) }
         case .jump:
             lR = V3(-1.25, 0, 0); sR = V3(1.5, 0, 0); lL = V3(0.35, 0, 0); sL = V3(0.9, 0, 0)
             aR = V3(-2.6, 0, -0.5); aL = V3(-1.1, 0, 0.9); fR = V3(-0.4, 0, 0); fL = V3(-0.6, 0, 0); b = V3(0.08, 0, lean * 0.4); c.x = -0.1; h = V3(-0.15, 0, 0); wide = 1; talk = 0.5
@@ -335,6 +338,11 @@ final class Noar {
         if mood == .pull, let g = grip { hold(armR, foreR, g.0 / Bones.unit, -1); hold(armL, foreL, g.1 / Bones.unit, 1) }
         if holds, let g = grip { hold(armR, foreR, (g.0 - rig.simdPosition) / Bones.unit, -1); hold(armL, foreL, (g.1 - rig.simdPosition) / Bones.unit, 1) }
         if let g = carry { hold(armR, foreR, (g - rig.simdPosition) / Bones.unit, -1) }; if let g = reach { hold(armL, foreL, (g - rig.simdPosition) / Bones.unit, 1) }
+        if mood == .five, let g = high { // fingers up, palm to the front
+            hold(armR, foreR, (g - rig.simdPosition) / Bones.unit, -1, tip: 0)
+            let up = simd_quatf(simd_float3x3(V3(0, 0, 1), V3(0, -1, 0), V3(1, 0, 0))), w = clamp01((g.y - rest.y) / 0.22); palm = damp(palm, w, 18, dt)
+            handR.simdOrientation = simd_slerp(simd_quatf(angle: 0, axis: V3(0, 1, 0)), foreR.simdWorldOrientation.inverse * root.simdWorldOrientation * up, palm)
+        } else if palm > 0 { palm = palm < 0.02 ? 0 : damp(palm, 0, 14, dt); handR.simdOrientation = simd_slerp(simd_quatf(angle: 0, axis: V3(0, 1, 0)), handR.simdOrientation, palm < 0.02 ? 0 : 0.8) }
         if fists != fist { fist = fists; for n in [handL, handR] { n.childNodes[0].geometry = Kit.geo(fists ? "fist" : "hand", Mats.sculpt(bones.tint)) } }
         pack.simdEulerAngles.x = mood == .run ? sin(phase * 2) * 0.06 : 0
         for (i, w) in wings.enumerated() { let f = sin(t * 9) * 0.45; w.simdEulerAngles = V3(0.1, (i == 0 ? -1 : 1) * (0.25 + f * 0.6), (i == 0 ? 1 : -1) * (0.25 + f)) }
@@ -348,8 +356,12 @@ final class Noar {
         for (n, s) in [(browL, Float(1)), (browR, -1)] { n.simdPosition = damp(n.simdPosition, V3(s * (0.032 - max(0, frown) * 0.002), 0.144 + (frown < 0 ? -frown * 0.0045 : -frown * 0.0032) + max(0, wide - 0.6) * 0.004, 0.08), 9, dt); n.simdEulerAngles.z = damp(n.simdEulerAngles.z, max(0, frown) * 0.28 * s, 9, dt) }
     }
     /// Two-bone reach: puts a hand on a point, elbow down and out
-    private func hold(_ arm: SCNNode, _ fore: SCNNode, _ target: V3, _ side: Float) {
-        let toRoot = body.simdTransform * chest.simdTransform, p4 = toRoot.inverse * SIMD4(target, 1), s = arm.simdPosition, u = bones.upper, f = bones.fore + 0.055 * bones.hand
+    /// Where the right wrist hangs, and how far the arm reaches, in metres
+    var rest: V3 { let s = bones.shoulder * Bones.unit; return V3(-s.x - 0.03, s.y - arm * 0.94, 0.05) }
+    var arm: Float { (bones.upper + bones.fore) * Bones.unit }
+    var shoulder: Float { bones.shoulder.y * Bones.unit }
+    private func hold(_ arm: SCNNode, _ fore: SCNNode, _ target: V3, _ side: Float, tip: Float = 0.055) {
+        let toRoot = body.simdTransform * chest.simdTransform, p4 = toRoot.inverse * SIMD4(target, 1), s = arm.simdPosition, u = bones.upper, f = bones.fore + tip * bones.hand
         var d = V3(p4.x, p4.y, p4.z) - s; let l = min(max(simd_length(d), 0.12), (u + f) * 0.985); d = simd_normalize(d)
         let a = acos(min(max((u * u + l * l - f * f) / (2 * u * l), -1), 1)), pole = V3(side * 0.55, -1, -0.2), axis = simd_normalize(simd_cross(d, pole)), up = simd_quatf(angle: a, axis: axis).act(d), elbow = up * u, lo = simd_normalize(d * l - elbow), down = V3(0, -1, 0)
         let qa = simd_quatf(from: down, to: up); arm.simdOrientation = qa; fore.simdOrientation = simd_quatf(from: down, to: qa.inverse.act(lo))

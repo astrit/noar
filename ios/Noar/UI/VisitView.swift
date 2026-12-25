@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false, babi = false, list: [Garden.Fruit: Int]?, hand: VisitStage.Hand?, reward = false, bed: VisitStage.Plot?, told: Set<VisitStage.Plot> = [], ride = false, track = [0, 0], bounce = false
+struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false, babi = false, list: [Garden.Fruit: Int]?, hand: VisitStage.Hand?, reward = false, taught = false, bed: VisitStage.Plot?, told: Set<VisitStage.Plot> = [], ride = false, track = [0, 0], bounce = false
     var game = false, solo = false, pulling = false, won = false, card = false, intro: Int?, turn = 0, rope: Float = 0 // the tug of war
     var hosts: Int { Gurrakoc.hosts.filter(met.contains).count } }
 
@@ -42,7 +42,7 @@ struct VisitView: View {
                 if let s = m.aside { HStack(spacing: 12) { Face(who: s.who, size: 50); VStack(alignment: .leading, spacing: 2) { Text(s.who.name).font(rounded(17, .black)).foregroundStyle(orange); Text(s.text).font(rounded(20, .bold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0) }.papyrus(16).frame(maxWidth: 480).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 if v.done { finale } else if v.reward { prize } else if v.card { crowned } else if let i = v.intro { player(Gurrakoc.intro[i], i) } else if v.pulling { pullButton } else if v.lines.indices.contains(v.line) { panel(v.lines[v.line]) }
-                else if !v.photo, !v.game { if v.ride { dashboard } else if v.bounce { tricks } else if let b = v.bed { VStack(spacing: 12) { about(b); if let h = v.hand { hand(h) } } } else if let h = v.hand { hand(h) } else if let p = v.near { VStack(spacing: 10) { BigButton(text: "High five!", icon: "hand.raised.fill", color: orange, size: 20) { m.visitStage?.send(.five(p)) }; BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) } }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 1 { Pill(icon: "👆", text: "Drag to walk") } }
+                else if !v.photo, !v.game { if v.ride { dashboard } else if v.bounce { tricks } else if let b = v.bed { VStack(spacing: 12) { about(b); if let h = v.hand { hand(h) } } } else if let h = v.hand { hand(h) } else if let p = v.near { VStack(spacing: 10) { BigButton(text: "High five!", icon: "hand.raised.fill", color: orange, size: 20) { m.visitStage?.send(.five(p)) }; BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) } }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 2 { Pill(icon: "👆", text: "Drag to walk") } }
             }.padding(.horizontal, 16).padding(.vertical, 10).animation(.spring(duration: 0.3), value: v.near).animation(.spring(duration: 0.25), value: v.hand).animation(.spring(duration: 0.3), value: v.bed).animation(.spring(duration: 0.3), value: v.line).animation(.spring(duration: 0.4), value: v.intro)
             Color.white.ignoresSafeArea().opacity(v.flash ? 1 : 0).allowsHitTesting(false)
         }
@@ -62,7 +62,7 @@ struct VisitView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) { Text(f?.many.capitalized ?? "Your own bed").font(rounded(25, .black)).foregroundStyle(orange); if let f { Text(f.albanian).font(rounded(19, .bold)).foregroundStyle(teal).environment(\.locale, Locale(identifier: "sq")) } }.lineLimit(1).minimumScaleFactor(0.7)
                 Text(f?.fact ?? Gurrakoc.ownBed).font(rounded(18, .semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-                if f != nil, l == nil, !m.visit.reward { Text("Take the basket to pick them 🧺").font(rounded(16, .heavy)).foregroundStyle(orange) } else if ok { Text("You have enough ✅").font(rounded(16, .heavy)).foregroundStyle(Color(0x2f7d3a)) }
+                if f != nil, l == nil, !m.visit.taught { Text("Take the basket to pick them 🧺").font(rounded(16, .heavy)).foregroundStyle(orange) } else if ok { Text("You have enough ✅").font(rounded(16, .heavy)).foregroundStyle(Color(0x2f7d3a)) }
             }; Spacer(minLength: 0)
         }.papyrus(15).frame(maxWidth: 480).id(b).transition(.move(edge: .bottom).combined(with: .opacity))
     }
