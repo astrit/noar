@@ -14,7 +14,7 @@ func allModels() -> [() -> Mesh] {
      pharaohHead, pharaohBody, pharaohArm, pharaohForearm,
      anubis, sphinx, scarab, ankh, scroll, eyeOfHorus, wing, heart,
      palm, reeds, flowers, bush, pot, potBroken, brazier, column, columnBroken, lintel, blockA, blockB, blockC, blockLow, boulder, sarcophagus, coffinLid, statueKing, camel, boat, tent, cart, crate, capstone, obelisk, lion,
-     pine, hay, sheep, plane, timber, cloud, car, tree, hatExplorer, hatPharaoh, hatFalcon, hatSun, amulet, pedestal, sandRock, chest, gateArch]
+     pine, hay, sheep, plane, timber, cloud, tree, hatExplorer, hatStraw, hatPharaoh, hatFalcon, hatSun, amulet, pedestal, sandRock, chest, gateArch]
 }
 
 func eye() -> Mesh {   // faces +z, radius ~1 (scaled in game)
@@ -695,6 +695,16 @@ func hatExplorer() -> Mesh {
     s.add(turned({ p in let q = p - c; return max(abs(ellipsoid(V3(0, 0.06, 0), V3(0.292, 0.207, 0.287))(q)) - 0.012, abs(q.y - 0.045) - 0.032) }, t, c), 0xb91c1f, rough: 0.7)
     return s.build()
 }
+/// The gardener's straw hat, the prize of the garden
+func hatStraw() -> Mesh {
+    let s = Sculpt("hat_straw", V3(-0.56, 0.3, -0.58), V3(0.56, 0.72, 0.56), 0.0105), t = rot(-10, V3(1, 0, 0)), c = V3(0, 0.42, -0.02)
+    s.add(turned({ p in let q = p - c, r = simd_length(SIMD2(q.x, q.z)); return max(r - 0.49, abs(q.y + 0.22 * max(0, r - 0.27) * (r - 0.1) + 0.012 * sin(atan2(q.x, q.z) * 5) * max(0, r - 0.3) * 3) - 0.012) - 0.008 + 0.0022 * sin(r * 190) }, t, c), 0xe9c56c, rough: 0.92)
+    s.add(turned({ p in max(ellipsoid(c + V3(0, 0.05, 0), V3(0.285, 0.205, 0.28))(p), p.y - c.y - 0.2) - 0.006 + 0.0022 * sin((p.y - c.y) * 190) }, t, c), 0xf0cf7c, k: 0.025, rough: 0.92)
+    s.cut(box(V3(0, 0.2, 0), V3(1, 0.13, 1))); s.cut(ellipsoid(V3(0, 0.33, -0.01), V3(0.262, 0.22, 0.25)), 0xa87c38)
+    s.add(turned({ p in let q = p - c; return max(abs(ellipsoid(V3(0, 0.05, 0), V3(0.297, 0.215, 0.292))(q)) - 0.012, abs(q.y - 0.05) - 0.034) }, t, c), 0x3f8a35, rough: 0.7)
+    s.shade { p, k in let q = p - c, a = atan2(q.x, q.z), r = simd_length(SIMD2(q.x, q.z)); return k.y > 0.62 ? k * (0.86 + 0.14 * sin(a * 90 + (r * 30).rounded(.down) * 1.6)) : k }
+    return s.build()
+}
 func hatPharaoh() -> Mesh {
     let s = Sculpt("hat_pharaoh", V3(-0.46, -0.24, -0.42), V3(0.46, 0.75, 0.46), 0.0085)
     nemes(s, V3(0, 0.3, -0.005), 1.08)
@@ -767,19 +777,6 @@ func plane() -> Mesh { // chubby little airliner, nose at +z, ~4.6 m
         if abs(p.x) > 0.3, abs(p.x) < 0.75, p.y > 0.08, p.y < 0.3, p.z > -1.35, p.z < 1.25 { let t = (p.z + 1.4) / 0.33, f = t - t.rounded(.down); if f > 0.25, f < 0.75 { return hex(0x2a5f94) } }
         if p.z > 1.45, p.y > 0.2, p.z < 1.95 { return hex(0x244f7c) }
         return p.y < -0.12 && p.y > -0.24 && abs(p.x) < 0.66 ? hex(RED) : c }
-    return s.build()
-}
-func car() -> Mesh { // small dark blue hatchback, nose at -z so its tail faces you, 3.7 m
-    let s = Sculpt("car", V3(-0.95, -0.02, -1.95), V3(0.95, 1.5, 1.95), 0.024), paint: UInt32 = 0x14213f
-    s.add(box(V3(0, 0.56, 0), V3(0.82, 0.27, 1.82), 0.16), paint, rough: 0.25)
-    s.add({ p in let u = min(max((p.y - 0.75) / 0.62, 0), 1); return max(abs(p.x) - (0.77 - 0.17 * u), p.z - (1.68 - 0.3 * u), -(p.z + 0.85 - 0.75 * u), abs(p.y - 1.05) - 0.36) * 0.85 - 0.05 }, paint, k: 0.05, rough: 0.25)
-    for z in [Float(-1.15), 1.15] { s.add(both({ p in let q = p - V3(0.74, 0.31, z); return max(simd_length(SIMD2(q.y, q.z)) - 0.31, abs(q.x) - 0.11) }), 0x17171a, rough: 0.9); s.add(both({ p in let q = p - V3(0.8, 0.31, z); return max(simd_length(SIMD2(q.y, q.z)) - 0.18, abs(q.x) - 0.07) }), 0xb9bec6, rough: 0.35) }
-    s.add(both(ellipsoid(V3(0.9, 0.95, -0.6), V3(0.07, 0.08, 0.05))), paint, k: 0.02, rough: 0.3)
-    s.shade { p, c in
-        if p.y > 0.92, p.y < 1.3 { if p.z > 1.3, abs(p.x) < 0.56 { return hex(0x141c28) }; if abs(p.x) > 0.56, p.z > -0.35, p.z < 1.2, abs(p.z - 0.42) > 0.05 { return hex(0x141c28) }; if p.z < -0.3, abs(p.x) < 0.56 { return hex(0x141c28) } }
-        if p.z > 1.6, abs(p.x) > 0.5, abs(p.x) < 0.8, p.y > 0.62, p.y < 0.8 { return hex(0xc8202a) }
-        if p.z > 1.7, p.y < 0.44, p.y > 0.3 { return hex(0x23252b) }
-        return c }
     return s.build()
 }
 func tree() -> Mesh { // leafy garden tree, ~5 m

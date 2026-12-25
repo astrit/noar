@@ -6,14 +6,14 @@ struct TitleView: View {
     @State private var bob = false
     var body: some View {
         VStack(spacing: 0) {
-            HStack { HStack(spacing: 7) { Coin(size: 27); Text("\(m.p.coins)").font(rounded(21, .heavy)).foregroundStyle(.white) }.cartouche(); Spacer(); RoundButton(icon: "gearshape.fill", label: "For grown-ups", color: lapis, size: 50) { m.screen = .grownups } }
+            HStack { HStack(spacing: 7) { Coin(size: 27); Text(m.p.coins.nice).font(rounded(21, .heavy)).foregroundStyle(.white) }.cartouche(); Spacer(); RoundButton(icon: "gearshape.fill", label: "For grown-ups", color: lapis, size: 50) { m.screen = .grownups } }
             VStack(spacing: -8) { Outlined(text: "N\u{e000}AR'S", size: 88); Outlined(text: "Pyramid Adventures", size: 35).lineLimit(1) }.scaleEffect(bob ? 1.02 : 0.985).padding(.top, 6)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Noar's Pyramid Adventures").accessibilityAddTraits(.isHeader)
                 .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { bob = true } }
             Spacer()
             VStack(spacing: 15) {
                 BigButton(text: "Story", icon: "book.fill", color: orange, size: 32, glyphs: "𓂀𓆣") { m.goMap(m.p.unlocked) }
-                HStack(spacing: 13) { BigButton(text: "Run", icon: "figure.run", color: teal, size: 23) { m.startEndless() }; BigButton(text: "Build", icon: "pyramid.fill", color: lapis, size: 23) { m.openBuilder() } }
+                HStack(spacing: 13) { BigButton(text: "Run", icon: "figure.run", color: teal, size: 23) { m.screen = .setup }; BigButton(text: "Build", icon: "pyramid.fill", color: lapis, size: 23) { m.openBuilder() } }
                 HStack(spacing: 13) { BigButton(text: "Family", icon: "house.fill", color: Color(0x2f7d3a), size: 17) { m.startVisit() }.accessibilityLabel("Family in Gurrakoc"); BigButton(text: "Rope", icon: "trophy.fill", color: Color(0x2f7d3a), size: 17) { m.startMatch() }.accessibilityLabel("Tug of war"); BigButton(text: "Tree", icon: "tree.fill", color: Color(0x2f7d3a), size: 17) { m.back = .title; m.screen = .tree }.accessibilityLabel("Family tree") }
                 HStack(spacing: 13) { BigButton(text: "My Scrolls", icon: "scroll.fill", color: clay, size: 18) { m.back = .title; m.screen = .book }; BigButton(text: "Style", icon: "tshirt.fill", color: plum, size: 18) { m.screen = .wardrobe } }
             }.frame(maxWidth: 480)
@@ -88,10 +88,11 @@ struct RunView: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 5) { ForEach(0..<3, id: \.self) { i in Image(systemName: "heart.fill").font(.system(size: 27)).foregroundStyle(i < m.hud.hearts ? rose : .black.opacity(0.35)).shadow(color: .black.opacity(0.35), radius: 2, y: 2).scaleEffect(i < m.hud.hearts ? 1 : 0.82).animation(.spring, value: m.hud.hearts) } }.accessibilityElement().accessibilityLabel("\(m.hud.hearts) hearts")
-                        HStack(spacing: 7) { Coin(size: 27); Text("\(m.hud.coins)").font(rounded(23, .black)).foregroundStyle(.white).monospacedDigit().contentTransition(.numericText()) }.cartouche(11, 5)
+                        HStack(spacing: 7) { Coin(size: 27); Text(m.hud.coins.nice).font(rounded(23, .black)).foregroundStyle(.white).monospacedDigit().contentTransition(.numericText()) }.cartouche(11, 5)
+                        HStack(spacing: 6) { Text("🐱").font(.system(size: 21)); Capsule().fill(.white.opacity(0.28)).frame(width: 58, height: 9).overlay(alignment: .leading) { Capsule().fill(goldGradient).frame(width: 58 * CGFloat(m.hud.cat)) }; Text("🎁").font(.system(size: 15)) }.cartouche(9, 4).accessibilityElement().accessibilityLabel("The cat's bag is \(Int(m.hud.cat * 100)) percent full")
                     }
                     Spacer()
-                    if m.config.endless { Pill(icon: "🏃", text: "\(m.hud.meters) m") } else { HStack(spacing: 4) { ForEach(0..<3, id: \.self) { i in Text("📜").font(.system(size: 25)).opacity(i < m.hud.scrolls ? 1 : 0.35).grayscale(i < m.hud.scrolls ? 0 : 1) } }.cartouche(10, 5) }
+                    if m.config.endless { VStack(spacing: 6) { Pill(icon: "🏃", text: "\(m.hud.meters.nice) m"); Pill(icon: "⚡️", text: "Speed \(m.hud.gear)") } } else { HStack(spacing: 4) { ForEach(0..<3, id: \.self) { i in Text("📜").font(.system(size: 25)).opacity(i < m.hud.scrolls ? 1 : 0.35).grayscale(i < m.hud.scrolls ? 0 : 1) } }.cartouche(10, 5) }
                     Spacer(); RoundButton(icon: "pause.fill", label: "Pause", color: orange, size: 50) { m.paused = true }
                 }
                 if !m.config.endless { GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.black.opacity(0.36)); Capsule().fill(goldGradient).frame(width: max(12, g.size.width * CGFloat(m.hud.progress))); Face(who: .noar, size: 28).offset(x: max(0, (g.size.width - 24) * CGFloat(m.hud.progress))); Text(chapters[m.chapter].icon).font(.system(size: 19)).frame(maxWidth: .infinity, alignment: .trailing).offset(x: 6) } }.frame(height: 12).accessibilityLabel("\(Int(m.hud.progress * 100)) percent of the way") }
@@ -101,10 +102,19 @@ struct RunView: View {
                 if let t = m.toast { Text(t).font(rounded(24, .black)).engraved().multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 14).background(StoneFace(color: teal, radius: 12, depth: 4)).transition(.scale.combined(with: .opacity)) }
                 Spacer()
             }.padding(.horizontal, 16).padding(.vertical, 10).allowsHitTesting(true).animation(.spring(duration: 0.3), value: m.hud.caller).animation(.spring(duration: 0.3), value: m.hud.power)
+            if let t = m.hud.turn, m.hud.hint == nil { TurnArrow(s: t).id(t).allowsHitTesting(false).transition(.opacity) }
             if let h = m.hud.hint { HintView(s: h).allowsHitTesting(false).transition(.opacity) }
             if m.caught { Popup(low: true) { Outlined(text: "Mummy Hug!", size: 38); Text("The mummies only want a cuddle.").font(rounded(20, .semibold)).foregroundStyle(ink).multilineTextAlignment(.center); BigButton(text: "Keep running!", icon: "figure.run", color: teal) { m.resumeRun() } } }
             if m.paused { Popup { Outlined(text: "Pause", size: 40); BigButton(text: "Keep going", icon: "play.fill", color: teal) { m.paused = false }; BigButton(text: "Start again", icon: "arrow.counterclockwise", color: orange, size: 21) { m.startRun(m.config) }; BigButton(text: m.config.endless ? "Home" : "Map", icon: m.config.endless ? "house.fill" : "map.fill", color: lapis, size: 21) { m.config.endless ? m.goTitle() : m.goMap(m.chapter) } } }
         }.animation(.easeOut(duration: 0.2), value: m.hud.hint)
+    }
+}
+/// A big golden arrow just before a corner
+struct TurnArrow: View { var s: Swipe
+    @State private var go = false
+    var body: some View {
+        HStack(spacing: 4) { ForEach(0..<3, id: \.self) { k in Image(systemName: s == .right ? "chevron.right" : "chevron.left").font(.system(size: 74, weight: .black)).foregroundStyle(goldGradient).shadow(color: .black.opacity(0.55), radius: 3, y: 3).opacity(go ? 1 : 0.35).animation(.easeInOut(duration: 0.28).repeatForever().delay(Double(s == .right ? k : 2 - k) * 0.09), value: go) } }
+            .offset(y: -40).onAppear { go = true }.accessibilityLabel(s == .right ? "Corner: swipe right" : "Corner: swipe left")
     }
 }
 struct CallerView: View { var c: HUD.Caller
@@ -152,13 +162,13 @@ struct ResultsView: View {
         VStack { Spacer()
             VStack(spacing: 14) {
                 Outlined(text: r.endless ? "Great Run!" : (m.chapter == 6 ? "Welcome Home!" : m.chapter == 5 ? "The Amulet is Whole!" : "Well Done!"), size: 36)
-                if r.endless { Text("\(r.meters) m").font(rounded(56, .black)).foregroundStyle(teal); Text(r.best ? "New best! 🎉" : "Best: \(m.p.best) m").font(rounded(21, .bold)).foregroundStyle(ink) } else {
+                if r.endless { Text("\(r.meters.nice) m").font(rounded(56, .black)).foregroundStyle(teal); Text(r.best ? "New best! 🎉" : "Best: \((m.config.design == nil ? m.p.best(on: m.config.chapter) : m.p.best).nice) m").font(rounded(21, .bold)).foregroundStyle(ink) } else {
                     HStack(spacing: 10) { ForEach(0..<3, id: \.self) { i in Image(systemName: "star.fill").font(.system(size: i == 1 ? 68 : 54)).foregroundStyle(i < min(shown, r.stars) ? AnyShapeStyle(goldGradient) : AnyShapeStyle(Color.black.opacity(0.15))).shadow(color: .orange.opacity(i < min(shown, r.stars) ? 0.7 : 0), radius: 9).scaleEffect(i < shown ? 1 : 0.6) } }
                     AmuletView(count: min(6, max(m.p.unlocked, m.chapter + 1))).frame(width: 96, height: 96)
                     Text("⭐️ " + chapters[m.chapter].lesson).font(rounded(20, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
                 }
-                HStack(spacing: 10) { stat("𓆣", "\(r.coins)"); if !r.endless { stat("📜", "\(r.scrolls)/3") }; stat("👂", "\(r.listens)") }
-                BigButton(text: !r.endless && m.chapter >= 5 ? (m.chapter == 5 ? "Time to go home" : "Meet the family!") : r.endless ? (m.config.design != nil ? "My pyramid" : "Home") : "Sail on!", icon: r.endless ? "house.fill" : m.chapter == 6 ? "figure.walk" : "sailboat.fill", color: teal) { m.afterResults() }
+                HStack(spacing: 10) { stat("𓆣", r.coins.nice); if !r.endless { stat("📜", "\(r.scrolls)/3") }; stat("👂", "\(r.listens)") }
+                BigButton(text: !r.endless && m.chapter >= 5 ? (m.chapter == 5 ? "Time to go home" : "Meet the family!") : r.endless ? (m.config.design != nil ? "My pyramid" : "Choose again") : "Sail on!", icon: r.endless ? "map.fill" : m.chapter == 6 ? "figure.walk" : "sailboat.fill", color: teal) { m.afterResults() }
                 BigButton(text: "Again", icon: "arrow.counterclockwise", color: orange, size: 20) { r.endless ? m.startRun(m.config) : m.startChapter() }
             }.papyrus().frame(maxWidth: 480)
         }.padding(16).onAppear { for i in 1...3 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 * Double(i)) { withAnimation(.spring(duration: 0.5, bounce: 0.5)) { shown = i }; if i <= r.stars, !r.endless { Sound.shared.play("coin") } } } }
@@ -204,7 +214,7 @@ struct WardrobeView: View {
     private var stage: StoryStage? { m.renderer.stage as? StoryStage }
     var body: some View {
         VStack(spacing: 0) {
-            HStack { RoundButton(icon: "chevron.left", label: "Back", color: orange, size: 54) { m.narrator.stop(); m.screen = .title }; Spacer(); if tab == .hats { HStack(spacing: 7) { Coin(size: 28); Text("\(m.p.coins)").font(rounded(22, .heavy)).foregroundStyle(.white) }.cartouche() } }
+            HStack { RoundButton(icon: "chevron.left", label: "Back", color: orange, size: 54) { m.narrator.stop(); m.screen = .title }; Spacer(); if tab == .hats { HStack(spacing: 7) { Coin(size: 28); Text(m.p.coins.nice).font(rounded(22, .heavy)).foregroundStyle(.white) }.cartouche() } }
             Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 2).onChanged { g in stage?.turn(Float(g.translation.width - last) * 0.013); last = g.translation.width }.onEnded { _ in last = 0 }).accessibilityLabel("Drag to turn Noar round")
                 .overlay(alignment: .bottom) { if tab == .tops, !writing { Button { Sound.shared.play("tap"); look(); writing = true } label: { HStack(spacing: 9) { Image(systemName: "pencil").font(sym(21)); Text(m.p.writing).font(rounded(23, .heavy)).lineLimit(1).minimumScaleFactor(0.6) }.engraved().padding(.horizontal, 20).frame(minWidth: 150, minHeight: 50) }.buttonStyle(Chunky(color: orange, radius: 13, depth: 6)).frame(maxWidth: 300).accessibilityLabel("Write on the shirt. It says \(m.p.writing)").padding(.bottom, 14) } }
             if writing { writer } else { VStack(spacing: 10) {
@@ -219,7 +229,7 @@ struct WardrobeView: View {
         VStack(spacing: 12) {
             TextField("", text: Binding(get: { m.p.words ?? "" }, set: { m.p.words = $0.isEmpty ? nil : String($0.prefix(Logo.most)) }), prompt: Text("NOAR").foregroundStyle(Color(0x4a2c12).opacity(0.35)))
                 .font(rounded(30, .heavy)).foregroundStyle(Color(0x4a2c12)).multilineTextAlignment(.center).textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.characters).submitLabel(.done)
-                .focused($typing).onSubmit(finish).padding(.horizontal, 12).frame(height: 56).tile(true).accessibilityLabel("Words on the shirt")
+                .focused($typing).onSubmit(finish).padding(.horizontal, 12).frame(height: 56).tile(true).accessibilityLabel("Words on the shirt and the bag")
             HStack(spacing: 12) {
                 Button { m.p.words = nil; Sound.shared.play("tap") } label: { Text("NOAR").font(rounded(21, .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46) }.buttonStyle(Chunky(color: clay, radius: 12, depth: 5)).accessibilityLabel("Write NOAR again")
                 Button(action: finish) { HStack { Image(systemName: "checkmark").font(sym(19)); Text("Done").font(rounded(21, .heavy)) }.foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46) }.buttonStyle(Chunky(color: teal, radius: 12, depth: 5))
@@ -236,16 +246,16 @@ struct WardrobeView: View {
         case .shoes: pick(Fit.Shoes.allCases, f.shoes, \.title, { .shoes($0, f.shoesC, f.soleC) }, { v in m.wear { $0.shoes = v } }, height: 96) { VStack(spacing: 0) { colours(f.shoesC, "Shoe", 32) { c in m.wear { $0.shoesC = c } }; colours(f.soleC, "Sole", 32) { c in m.wear { $0.soleC = c } } } }
         case .caps: pick(Fit.Cap.allCases, m.p.hat == .none ? f.cap : nil, \.title, { $0 == .none ? nil : .cap($0, f.capC) }, { v in m.wear { $0.cap = v } }) { colours(f.capC) { c in m.wear { $0.capC = c } }.opacity(f.cap == .none ? 0.4 : 1).disabled(f.cap == .none) }
         case .glasses: pick(Fit.Glasses.allCases, f.glasses, \.title, { $0 == .none ? nil : .glasses($0, f.glassesC) }, { v in m.wear { $0.glasses = v } }) { colours(f.glassesC) { c in m.wear { $0.glassesC = c } }.opacity(f.glasses == .none ? 0.4 : 1).disabled(f.glasses == .none) }
-        case .bag: strip { ForEach(Fit.Bag.allCases, id: \.self) { v in card(v.rawValue.capitalized, .bag(v), f.bag == v, width: 104, height: 150) { m.wear { $0.bag = v } } } }
+        case .bag: strip { ForEach(Fit.Bag.allCases, id: \.self) { v in card(v.rawValue.capitalized, .bag(v, m.p.writing), f.bag == v, width: 104, height: 150) { m.wear { $0.bag = v } } } }
         case .hats: strip { ForEach(Hat.allCases) { h in let own = m.p.hats.contains(h), on = m.p.hat == h
-            card(h.title, h == .none ? nil : .hat(h), on, width: 104, height: 150, price: own ? nil : h.cost) { m.buy(h) } } }
+            card(h.title, h == .none ? nil : .hat(h), on, width: 104, height: 150, price: own || h == .prize ? nil : h.cost) { m.buy(h) }.opacity(own || h != .prize ? 1 : 0.6) } }
         }
     }
     private func card(_ t: String, _ item: Photos.Item?, _ on: Bool, width: CGFloat = 104, height: CGFloat = 122, price: Int? = nil, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { VStack(spacing: 3) {
             ZStack { RoundedRectangle(cornerRadius: 10).fill(RadialGradient(colors: [Color(0xfff6dc), Color(0xd9b57c)], center: .center, startRadius: 4, endRadius: height * 0.62))
                 if let item { Photo(item: item).padding(5) } else { Image(systemName: "nosign").font(.system(size: 34, weight: .bold)).foregroundStyle(Color(0x8a5a2c).opacity(0.6)) } }
-            HStack(spacing: 4) { if let price { Coin(size: 17); Text("\(price)").font(rounded(15, .black)) } else { Text(t).font(rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7) } }.foregroundStyle(.white).frame(height: 19)
+            HStack(spacing: 4) { if let price { Coin(size: 17); Text(price.nice).font(rounded(15, .black)) } else { Text(t).font(rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7) } }.foregroundStyle(.white).frame(height: 19)
         }.padding(7).frame(width: width, height: height) }.buttonStyle(Chunky(color: on ? teal : lapis, radius: 13, depth: 6)).accessibilityLabel(price.map { "\(t), \($0) scarabs" } ?? t).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func strip<C: View>(@ViewBuilder _ c: () -> C) -> some View { ScrollView(.horizontal) { HStack(spacing: 11) { c() }.padding(.vertical, 8).padding(.horizontal, 4) }.scrollIndicators(.hidden) }

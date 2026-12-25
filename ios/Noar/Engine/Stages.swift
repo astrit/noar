@@ -29,7 +29,7 @@ final class StoryStage: Stage {
     init(chapter: Int, inside: Bool, hat: Hat, title: Bool = false, design: PyramidDesign? = nil) {
         let th = Theme.all[chapter]; theme = th; home = th.kind == .home; self.inside = inside; self.chapter = chapter; self.title = title
         light = Lighting(scene, th); noar = Noar(hat: hat); king = inside || th.kind == .home ? nil : Pharaoh()
-        Mats.setBend(0, 0, 0)
+        Mats.setStraight()
         scene.rootNode.add(camera, noar.root, cat.root)
         scene.rootNode.add(family.root); home ? journey() : (inside ? chamber() : outdoors(design)); noarAt = noar.root.simdPosition; catAt = cat.root.simdPosition; if !home { family.root.simdPosition = inside ? V3(0, 0, 2.6) : V3(-3.5, 0, 1.7) }
         light.set(indoor: inside ? 1 : 0); light.follow(inside ? V3(0, 0, 4) : V3(0, 0, 3), 0)
@@ -208,7 +208,7 @@ final class MapStage: Stage {
 
     init(selected: Int, unlocked: Int, hat: Hat) {
         target = selected; pos = Self.along(selected); noar = Noar(hat: hat)
-        var th = Theme.all[2]; th.sunDir = V3(-0.6, 0.75, 0.35); light = Lighting(scene, th); Mats.setBend(0, 0, 0)
+        var th = Theme.all[2]; th.sunDir = V3(-0.6, 0.75, 0.35); light = Lighting(scene, th); Mats.setStraight()
         light.sun.light!.orthographicScale = 20; scene.fogStartDistance = 30; scene.fogEndDistance = 75
         let b = Build(), sand = Mats.tex("sand", rough: 0.95), green = Mats.named("bank") { let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = hex(0x7fae48).ui; m.roughness.contents = NSNumber(value: 0.95); return m }
         func edge(_ x: Float, _ z: Float) -> Float { abs(x - Self.river(-z / 11).x) }
@@ -267,7 +267,7 @@ final class BuilderStage: Stage {
     private let lock = NSRecursiveLock()
 
     init(_ d: PyramidDesign, hat: Hat) {
-        design = d; slots = PyramidDesign.slots(d.shape); noar = Noar(hat: hat); light = Lighting(scene, Theme.all[0]); Mats.setBend(0, 0, 0)
+        design = d; slots = PyramidDesign.slots(d.shape); noar = Noar(hat: hat); light = Lighting(scene, Theme.all[0]); Mats.setStraight()
         light.sun.light!.orthographicScale = 17
         let b = Build(), sand = Mats.tex("sand", rough: 0.95)
         func h(_ x: Float, _ z: Float) -> Float { let r = simd_length(SIMD2(x, z)); var v = (noise2(x * 0.06 + 2, z * 0.06) * 9 - 2) * ease((r - 17) / 22) - 0.05; if x > 12 { v = lerp(v, -2, ease((x - 14) / 4) * (1 - ease((x - 32) / 8))) }; return v }

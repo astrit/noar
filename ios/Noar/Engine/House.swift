@@ -102,7 +102,6 @@ enum Malsija {
             b.box(trim, V3(x0 - 0.5, h, -7), V3(L, h + 0.52, z + 0.55), skip: "", ao: 0.95); b.box(black, V3(x0 - 0.54, h + 0.52, -7), V3(L, h + 0.6, z + 0.6), skip: "", ao: 1)
             window(-6.75, 0.95, 0.5, 1.0, z); window(-5.85, 0.95, 0.5, 1.0, z)
             b.box(trim, V3(-5.32, 0, z), V3(-4.62, 2.05, z + 0.07), skip: "", ao: 0.95); b.box(glass, V3(-5.17, 1.3, z + 0.03), V3(-4.77, 1.9, z + 0.09), skip: "", ao: 1)
-            n.add(Kit.node("car", V3(-11.75, 0.04, -3.3)))
         }
         n.add(b.node(shadow: true))
         // flowers everywhere

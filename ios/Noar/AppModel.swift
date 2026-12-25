@@ -8,6 +8,11 @@ struct Progress: Codable {
     var narration = true, music = true, effects = true, pace = 1
     var fit: Fit? // from the wardrobe; optional so that older saves still open
     var outfit: Fit { get { fit ?? Fit() } set { fit = newValue } }
+    var map: Int?, ride: Ride?, rides: Set<Ride>?, bests: [Int]?, turned: Bool? // the free run
+    var place: Int { map ?? 0 }
+    var wheels: Ride { ride ?? .foot }
+    func owns(_ r: Ride) -> Bool { r == .foot || rides?.contains(r) == true }
+    func best(on k: Int) -> Int { bests.flatMap { $0.indices.contains(k) ? $0[k] : nil } ?? 0 }
     var words: String? // written on his shirt; NOAR until he changes it
     var writing: String { let w = (words ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return w.isEmpty ? "NOAR" : w }
     static let paces: [Float] = [0.82, 1, 1.2]
@@ -19,10 +24,10 @@ struct Progress: Codable {
     func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "progress") } }
 }
 
-enum Screen: Equatable { case title, map, story, run, quiz, results, builder, book, wardrobe, grownups, visit, tree }
+enum Screen: Equatable { case title, map, setup, story, run, quiz, results, builder, book, wardrobe, grownups, visit, tree }
 
 final class AppModel: ObservableObject {
-    @Published var screen: Screen = .title
+    @Published var screen: Screen = .title { didSet { Quality.shared.action = [.run, .visit].contains(screen) } }
     @Published var p = Progress.load() { didSet { p.save(); applySettings() } }
     @Published var veil = true
     @Published var hud = HUD()
@@ -92,11 +97,11 @@ final class AppModel: ObservableObject {
     }
     func nextPage() { if page + 1 < pages.count { page += 1; Sound.shared.play("page"); readPage() } else { endStory() } }
     func prevPage() { if page > 0 { page -= 1; Sound.shared.play("page"); readPage() } }
-    func endStory() { narrator.stop(); if chapter == swiss.id { goMap(swiss.id) } else if outro { screen = .quiz; narrator.say(chapters[chapter].quiz.ask, .narrator) } else { startRun(RunConfig(chapter: chapter, pace: Progress.paces[p.pace], hat: p.hat, tutorial: chapter == 0 && !p.taught, seed: 7)) } }
+    func endStory() { narrator.stop(); if chapter == swiss.id { goMap(swiss.id) } else if outro { screen = .quiz; narrator.say(chapters[chapter].quiz.ask, .narrator) } else { startRun(RunConfig(chapter: chapter, pace: Progress.paces[p.pace], hat: p.hat, tutorial: chapter == 0 && !p.taught, seed: 7, teachTurn: p.turned != true)) } }
 
     // MARK: run
-    func startEndless() { startRun(RunConfig(chapter: Int.random(in: 0...min(5, p.unlocked)), endless: true, pace: Progress.paces[p.pace], hat: p.hat, tutorial: !p.taught, seed: Int.random(in: 1...9999))) }
-    func startCustom(_ d: PyramidDesign) { startRun(RunConfig(chapter: abs(d.id.hashValue) % (min(5, p.unlocked) + 1), endless: true, design: d, pace: Progress.paces[p.pace], hat: p.hat, tutorial: !p.taught, seed: Int.random(in: 1...9999))) }
+    func startEndless() { startRun(RunConfig(chapter: p.place, endless: true, pace: Progress.paces[p.pace], hat: p.hat, tutorial: !p.taught, seed: Int.random(in: 1...9999), ride: p.wheels, teachTurn: p.turned != true)) }
+    func startCustom(_ d: PyramidDesign) { startRun(RunConfig(chapter: abs(d.id.hashValue) % (min(5, p.unlocked) + 1), endless: true, design: d, pace: Progress.paces[p.pace], hat: p.hat, tutorial: !p.taught, seed: Int.random(in: 1...9999), ride: p.wheels, teachTurn: p.turned != true)) }
     func startRun(_ c: RunConfig) {
         config = c; hud = HUD(); chapter = c.chapter
         present(.run, music: "run") { [weak self] in
@@ -115,6 +120,7 @@ final class AppModel: ObservableObject {
         case let .scroll(k): let f = chapters[config.chapter].facts[k]; if !config.endless { p.scrolls[config.chapter].insert(k) }; withAnimation(.spring) { factCard = f }; narrator.say(f.short, .king); DispatchQueue.main.asyncAfter(deadline: .now() + 4.2) { withAnimation { if self.factCard?.title == f.title { self.factCard = nil } } }
         case .inside: Sound.shared.music("inside"); show(config.design != nil ? "Inside your very own pyramid!" : "Into the pyramid!")
         case .caught: if config.endless { finish() } else { DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [self] in if screen == .run { withAnimation(.spring) { caught = true } } }; narrator.say("Big mummy hug! Ready to try again?", .narrator) }
+        case .turned: if p.turned != true { p.turned = true }
         case .finished: finish()
         }
     }
@@ -122,9 +128,9 @@ final class AppModel: ObservableObject {
     private func show(_ t: String) { toastID += 1; let id = toastID; withAnimation(.spring) { toast = t }; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if id == self.toastID { withAnimation { self.toast = nil } } } }
     private func finish() {
         let total = max(1, (renderer.stage as? RunGame)?.level.coins ?? 1), c = config.chapter; p.taught = true
-        result = RunResult(stars: 1 + (hud.scrolls >= 3 ? 1 : 0) + (hud.coins * 100 / total >= 60 ? 1 : 0), coins: hud.coins, total: total, scrolls: hud.scrolls, listens: hud.listens, meters: hud.meters, best: hud.meters > p.best, endless: config.endless)
+        result = RunResult(stars: 1 + (hud.scrolls >= 3 ? 1 : 0) + (hud.coins * 100 / total >= 60 ? 1 : 0), coins: hud.coins, total: total, scrolls: hud.scrolls, listens: hud.listens, meters: hud.meters, best: hud.meters > (config.design == nil ? p.best(on: c) : p.best), endless: config.endless)
         p.coins += hud.coins
-        if config.endless { p.best = max(p.best, hud.meters); DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [self] in guard screen == .run else { return }; Sound.shared.play("win"); Sound.shared.music("map"); narrator.say("Mummy hug! You ran \(result.meters) metres!", .narrator); withAnimation(.spring) { screen = .results } } } else {
+        if config.endless { p.best = max(p.best, hud.meters); if config.design == nil { var b = p.bests ?? Array(repeating: 0, count: 7); b[c] = max(b[c], hud.meters); p.bests = b }; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [self] in guard screen == .run else { return }; Sound.shared.play("win"); Sound.shared.music("map"); narrator.say("Mummy hug! You ran \(result.meters.nice) metres!", .narrator); withAnimation(.spring) { screen = .results } } } else {
             p.stars[c] = max(p.stars[c], result.stars); p.listens[c] = max(p.listens[c], hud.listens); tell(chapters[c].outro, outro: true) }
     }
     func answered(_ right: Bool) { if right, !result.quizRight { result.quizRight = true; p.coins += 25 } }
@@ -133,7 +139,7 @@ final class AppModel: ObservableObject {
         (renderer.stage as? StoryStage)?.celebrate(); Sound.shared.play("win"); Sound.shared.music("map"); withAnimation(.spring) { screen = .results }; narrator.say(chapter == 6 ? "You made it home! What an adventure!" : chapter == 5 ? "You did it! The Sun Amulet is whole again! You are a true explorer!" : "You found the \(chapters[chapter].piece) piece! Well done, explorer!", .narrator)
     }
     func afterResults() {
-        if result.endless { config.design != nil ? openBuilder(config.design) : goTitle() } else {
+        if result.endless { config.design != nil ? openBuilder(config.design) : { goTitle(); screen = .setup }() } else {
             let c = chapter; if c == 6 { startVisit(story: true); return }; goMap(c); if c < swiss.id { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in if screen == .map, chapter == c { travel(to: c + 1) } } } }
     }
 
@@ -146,10 +152,23 @@ final class AppModel: ObservableObject {
     private func on(_ e: VisitStage.Event) {
         guard screen == .visit || veil else { return }
         switch e {
-        case let .talk(v, f): aside = nil; visit.with = v; visit.lines = Gurrakoc.talk(v, flowers: f); visit.line = 0; if v == .lulja { Sound.shared.play("meow", 0.3) }; readLine()
+        case let .talk(v, f): aside = nil; visit.babi = false; visit.with = v; visit.lines = Gurrakoc.talk(v, flowers: f); visit.line = 0; if v == .lulja { Sound.shared.play("meow", 0.3) }; readLine()
+        case .garden: aside = nil; visit.with = .dad; visit.lines = Gurrakoc.garden; visit.line = 0; visit.babi = true; readLine()
+        case let .list(l): withAnimation(.spring) { visit.list = l }
+        case let .hand(h): visit.hand = h
+        case let .ride(on): visit.near = nil; withAnimation(.spring) { visit.ride = on }
+        case let .motor(v): Sound.shared.motor(v)
+        case let .track(c, l): visit.track = [c, l]
+        case let .bounce(on): withAnimation(.spring) { visit.bounce = on }
+        case let .bed(b): visit.bed = b
+            if let b, !visit.told.contains(b) { visit.told.insert(b); switch b { case let .fruit(f): narrator.say("\(f.many.capitalized)! \(f.fact)", .sokol); case .own: narrator.say(Gurrakoc.ownBed, .sokol) } }
+        case .reward: // the prize for a full basket
+            p.coins += 50; p.hats.insert(.prize); p.hat = .prize; p.outfit.cap = .none; visitStage?.send(.reward(p.outfit, .prize)); Sound.shared.play("win"); narrator.say("You are a real gardener now, Noar! This hat is for you.", .dad); withAnimation(.spring) { visit.reward = true }
+            if Debug.auto { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.visit.reward = false } }
         case let .near(v): visit.near = v
         case let .met(s): if s.count > visit.met.count, s.count > 1 { p.coins += 10; Sound.shared.play("listen_ok") }; visit.met = s
         case let .metres(d): visit.metres = d
+        case let .coins(k): p.coins += k
         case let .flowers(k): visit.flowers = k; p.coins += 5
         case let .toast(t): if t.contains("+10") { p.coins += 10 }; show(t)
         case let .say(t, w): let l = Line(w, t); withAnimation(.spring) { aside = l }; narrator.say(t, w); DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.aside?.text == t { withAnimation { self.aside = nil } } }
@@ -216,7 +235,7 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [self] in withAnimation(.easeOut(duration: 0.9)) { visit.flash = false; visit.done = true }; Sound.shared.play("win"); p.coins += 50 }
     }
     func lookAround() { visit.done = false; visit.photo = false; visit.free = true; visitStage?.send(.look) }
-    func leaveVisit() {
+    func leaveVisit() { Sound.shared.motor(nil)
         guard visitFromStory else { goTitle(); return }
         goMap(6); DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in if screen == .map, chapter == 6 { travel(to: swiss.id) } }
     }
@@ -239,9 +258,14 @@ final class AppModel: ObservableObject {
     func newDesign(_ s: PyramidDesign.Shape) { var d = PyramidDesign(); d.shape = s; d.name = "Pyramid \(p.designs.count + 1)"; p.draft = d; built = 0; builder?.load(d); Sound.shared.play("page") }
 
     func buy(_ h: Hat) {
+        if h == .prize, !p.hats.contains(h) { Sound.shared.play("wrong"); narrator.say("Fill the basket in Grandfather Sokol's garden, and this hat is yours!", .narrator); return }
         if h != .none, p.hats.contains(h) || p.coins >= h.cost { p.outfit.cap = .none }
         if p.hats.contains(h) { p.hat = h; Sound.shared.play("tap") } else if p.coins >= h.cost { p.coins -= h.cost; p.hats.insert(h); p.hat = h; Sound.shared.play("power"); narrator.say("You look amazing!", .mum) } else { Sound.shared.play("wrong"); narrator.say("Collect more golden scarabs first!", .narrator); return }
         (renderer.stage as? StoryStage)?.dress(p.outfit, p.hat)
+    }
+    /// Choose something to ride, or buy it first
+    func take(_ r: Ride) {
+        if p.owns(r) { p.ride = r; Sound.shared.play("tap") } else if p.coins >= r.cost { p.coins -= r.cost; p.rides = (p.rides ?? []).union([r]); p.ride = r; Sound.shared.play("win"); narrator.say("A \(r.title.lowercased())! Let's ride!", .noar) } else { Sound.shared.play("wrong"); narrator.say("Collect \((r.cost - p.coins).nice) more golden scarabs first!", .narrator) }
     }
     /// Put something on from the wardrobe
     func wear(_ change: (inout Fit) -> Void) {
@@ -254,11 +278,11 @@ final class StageRenderer: NSObject, SCNSceneRendererDelegate {
     weak var view: SCNView?
     private(set) var stage: Stage?
     private var last: TimeInterval = 0, ready: (() -> Void)?, frames = 0
-    var paused = false { didSet { stage?.scene.isPaused = paused } }
+    var paused = false { didSet { stage?.scene.isPaused = paused; Quality.shared.still = paused } }
     func clear() { view?.isPlaying = false; stage = nil; view?.scene = nil }
     func show(_ s: Stage, _ done: @escaping () -> Void) {
         guard let v = view else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.show(s, done) }; return }
-        v.prepare([s.scene]) { _ in DispatchQueue.main.async { [self] in last = 0; frames = 0; ready = done; stage = s; v.scene = s.scene; v.pointOfView = s.camera; v.isPlaying = true; v.rendersContinuously = true } }
+        v.prepare([s.scene]) { _ in DispatchQueue.main.async { [self] in last = 0; frames = 0; ready = done; stage = s; Quality.shared.apply(to: v, s); v.scene = s.scene; v.pointOfView = s.camera; v.isPlaying = true; v.rendersContinuously = true } }
     }
     func renderer(_ r: SCNSceneRenderer, updateAtTime t: TimeInterval) {
         let dt = last == 0 ? 1 / 60 : max(0, t - last); last = t; Debug.frame(dt) // SceneKit time can step back; a negative step would fling joints apart
@@ -271,7 +295,7 @@ struct StageView: UIViewRepresentable {
     let renderer: StageRenderer
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(); v.backgroundColor = hex(0x2b1b12).ui; v.antialiasingMode = .multisampling4X; v.preferredFramesPerSecond = 60; v.delegate = renderer; v.isUserInteractionEnabled = false; v.isJitteringEnabled = false
-        renderer.view = v; return v
+        renderer.view = v; Quality.shared.changed = { [weak renderer] in Quality.shared.apply(to: renderer?.view, renderer?.stage) }; Quality.shared.changed(); return v
     }
     func updateUIView(_ v: SCNView, context: Context) {}
 }

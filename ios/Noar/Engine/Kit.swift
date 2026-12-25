@@ -30,29 +30,83 @@ enum Mats {
     private static var cache: [String: SCNMaterial] = [:]
     private static let lock = NSRecursiveLock()
 
-    static let bendArgs = "#pragma arguments\nfloat4 bend;\n"
-    static let bendBody = """
+    /// Every material carries the shape of the road: hills, and up to three corners. See Road.
+    static let bendArgs = """
+    #pragma arguments
+    float4x4 road;
+    #pragma declaration
+    float3 roadGo(float3 p, float4x4 m, thread float &yaw) {
+        yaw = 0.0; if (m[2].w < 0.5) { return p; }
+        float s = -p.z, h = 0.0, from = m[2].z; float2 o = float2(0.0);
+        float2 k[3] = { m[1].xy, m[1].zw, m[2].xy };
+        for (int i = 0; i < 3; i++) {
+            if (k[i].y == 0.0 || s <= k[i].x) { break; }
+            o += float2(sin(h), -cos(h)) * (k[i].x - from);
+            float l = min(s - k[i].x, 12.0), r = 7.6394373 * k[i].y; float2 c = o + float2(cos(h), sin(h)) * r;
+            h += l / r; o = c - float2(cos(h), sin(h)) * r; from = k[i].x + l;
+        }
+        o += float2(sin(h), -cos(h)) * (s - from) + float2(cos(h), sin(h)) * p.x - m[3].xy;
+        yaw = h - m[3].z; float a = cos(m[3].z), b = sin(m[3].z);
+        return float3(o.x * a + o.y * b, p.y, -m[0].w - (o.x * b - o.y * a));
+    }
+
+    """
+    private static let hills = """
     float4 wp = scn_node.modelTransform * _geometry.position;
-    float bd = clamp(bend.z - wp.z - 4.0, 0.0, 110.0);
-    wp.x += bend.x * bd * bd;
-    wp.y += bend.y * bd * bd;
+    float bd = clamp(road[0].z - wp.z - 4.0, 0.0, 110.0);
+    float yaw = 0.0;
+    wp.x += road[0].x * bd * bd;
+    wp.y += road[0].y * bd * bd;
+
+    """
+    static let bendBody = hills + """
+    wp.xyz = roadGo(wp.xyz, road, yaw);
+    _geometry.position = scn_node.inverseModelTransform * wp;
+    if (abs(yaw) > 0.0005) { float3 wn = (scn_node.modelTransform * float4(_geometry.normal, 0.0)).xyz; float ca = cos(yaw), sa = sin(yaw);
+        _geometry.normal = normalize((scn_node.inverseModelTransform * float4(ca * wn.x - sa * wn.z, wn.y, sa * wn.x + ca * wn.z, 0.0)).xyz); }
+    """
+    /// Pictures that always face the camera are moved, not turned
+    static let cardBody = hills + """
+    float3 at = scn_node.modelTransform[3].xyz; wp.xyz += roadGo(at, road, yaw) - at;
     _geometry.position = scn_node.inverseModelTransform * wp;
     """
+    /// For things that must not bend, like the pyramid: they turn as one piece around the door (road[3].w)
+    private static let door = """
+    float4 wp = scn_node.modelTransform * _geometry.position;
+    float3 dr = float3(0.0, 0.0, -road[3].w); float bd = clamp(road[0].z - dr.z - 4.0, 0.0, 110.0), yaw = 0.0;
+    float3 lift = float3(road[0].x, road[0].y, 0.0) * bd * bd, dg = roadGo(dr, road, yaw) + lift; float ca = cos(yaw), sa = sin(yaw);
+
+    """
+    private static let firmBody = door + """
+    float3 dq = wp.xyz - dr; wp.xyz = dg + float3(ca * dq.x - sa * dq.z, dq.y, sa * dq.x + ca * dq.z);
+    _geometry.position = scn_node.inverseModelTransform * wp;
+    if (abs(yaw) > 0.0005) { float3 wn = (scn_node.modelTransform * float4(_geometry.normal, 0.0)).xyz;
+        _geometry.normal = normalize((scn_node.inverseModelTransform * float4(ca * wn.x - sa * wn.z, wn.y, sa * wn.x + ca * wn.z, 0.0)).xyz); }
+    """
+    private static let firmCard = door + """
+    float3 at = scn_node.modelTransform[3].xyz, dq = at - dr; wp.xyz += dg + float3(ca * dq.x - sa * dq.z, dq.y, sa * dq.x + ca * dq.z) - at;
+    _geometry.position = scn_node.inverseModelTransform * wp;
+    """
+    static func firm(_ m: SCNMaterial) -> SCNMaterial {
+        guard let k = m.name, !k.hasSuffix(" firm"), let g = m.shaderModifiers?[.geometry] else { return m }
+        return named(k + " firm") { let c = m.copy() as! SCNMaterial; var s = m.shaderModifiers!; s[.geometry] = g.replacingOccurrences(of: bendBody, with: firmBody).replacingOccurrences(of: cardBody, with: firmCard); c.shaderModifiers = s; return c }
+    }
+    static func firm(_ n: SCNNode) { n.enumerateHierarchy { q, _ in if let g = q.geometry { let c = g.copy() as! SCNGeometry; c.name = g.name; c.materials = g.materials.map(firm); q.geometry = c } } }
     static func named(_ key: String, _ make: () -> SCNMaterial) -> SCNMaterial {
         lock.lock(); defer { lock.unlock() }
         if let m = cache[key] { return m }
         let m = make(); m.name = key
-        if m.shaderModifiers?[.geometry] == nil { m.shaderModifiers = (m.shaderModifiers ?? [:]).merging([.geometry: bendArgs + "#pragma body\n" + bendBody]) { a, _ in a } }
-        m.setValue(NSValue(scnVector4: currentBend), forKey: "bend")
+        if m.shaderModifiers?[.geometry] == nil { m.shaderModifiers = (m.shaderModifiers ?? [:]).merging([.geometry: bendArgs + "#pragma body\n" + (key.hasPrefix("glow") ? cardBody : bendBody)]) { a, _ in a } }
+        m.setValue(current, forKey: "road")
         cache[key] = m; return m
     }
-    private static var currentBend = SCNVector4Zero
-    static func setBend(_ x: Float, _ y: Float, _ z: Float) {
+    static let straight = NSValue(scnMatrix4: SCNMatrix4(simd_float4x4()))
+    private static var current = straight
+    static func setRoad(_ m: simd_float4x4) {
         lock.lock(); defer { lock.unlock() }
-        currentBend = SCNVector4(x, y, z, 0)
-        let v = NSValue(scnVector4: currentBend)
-        for m in cache.values { m.setValue(v, forKey: "bend") }
+        current = NSValue(scnMatrix4: SCNMatrix4(m)); for m in cache.values { m.setValue(current, forKey: "road") }
     }
+    static func setStraight() { setRoad(simd_float4x4()) }
 
     /// Painted per vertex (colour, roughness, metalness): used by everything sculpted
     static func sculpt(_ tint: V3 = .one, glow: V3 = .zero) -> SCNMaterial {
@@ -100,7 +154,7 @@ enum Mats {
             let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = UIColor.white; m.blendMode = .add; m.writesToDepthBuffer = false; m.isDoubleSided = true
             let h = hot.linear * 2.4, c = cool.linear * 1.7
             m.shaderModifiers = [
-                .geometry: bendArgs + "#pragma varyings\nfloat3 fuv;\n#pragma body\nout.fuv = float3(_geometry.texcoords[0], scn_node.modelTransform[3].x * 1.7 + scn_node.modelTransform[3].z * 0.37);\n" + bendBody,
+                .geometry: bendArgs + "#pragma varyings\nfloat3 fuv;\n#pragma body\nout.fuv = float3(_geometry.texcoords[0], scn_node.modelTransform[3].x * 1.7 + scn_node.modelTransform[3].z * 0.37);\n" + cardBody,
                 .fragment: """
                 #pragma declaration
                 float fh(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
@@ -166,7 +220,7 @@ enum Kit {
     static func geo(_ name: String, _ mat: SCNMaterial) -> SCNGeometry {
         lock.lock(); defer { lock.unlock() }
         let k = name + (mat.name ?? ""); if let g = tinted[k] { return g }
-        let g = geo(name).copy() as! SCNGeometry; g.materials = [mat]; tinted[k] = g; return g
+        let g = geo(name).copy() as! SCNGeometry; g.materials = [mat]; g.name = name; tinted[k] = g; return g
     }
     static func node(_ name: String, _ p: V3 = .zero, yaw: Float = 0, scale: Float = 1, mat: SCNMaterial? = nil, shadow: Bool = true) -> SCNNode {
         let n = SCNNode(geometry: mat == nil ? geo(name) : geo(name, mat!)); n.simdPosition = p; n.simdEulerAngles.y = yaw; n.simdScale = V3(repeating: scale); n.castsShadow = shadow; return n
@@ -208,10 +262,10 @@ final class Build {
         if !skip.contains("-y") { quad(m, V3(lo.x, lo.y, lo.z), V3(hi.x, lo.y, lo.z), V3(hi.x, lo.y, hi.z), V3(lo.x, lo.y, hi.z), uv: uv, uv0: o, col: [dk, dk, dk, dk]) }
     }
     /// Height-field with smooth normals
-    func terrain(_ m: SCNMaterial, x0: Float, x1: Float, z0: Float, z1: Float, nx: Int, nz: Int, uv: Float = 6, tint: V3 = .one, _ h: (Float, Float) -> Float) {
+    func terrain(_ m: SCNMaterial, x0: Float, x1: Float, z0: Float, z1: Float, nx: Int, nz: Int, uv: Float = 6, tint: V3 = .one, reach: ((Float) -> Float)? = nil, _ h: (Float, Float) -> Float) {
         let k = m.name!; var e = parts[k] ?? (m, Part()); let s = UInt32(e.1.p.count / 12)
         for j in 0...nz { for i in 0...nx {
-            let x = lerp(x0, x1, Float(i) / Float(nx)), z = lerp(z0, z1, Float(j) / Float(nz)), y = h(x, z), d: Float = 0.4
+            let z = lerp(z0, z1, Float(j) / Float(nz)), w = reach?(z) ?? 1e3, x = lerp(max(-w, x0), min(w, x1), Float(i) / Float(nx)), y = h(x, z), d: Float = 0.4
             let n = simd_normalize(V3(h(x - d, z) - h(x + d, z), 2 * d, h(x, z - d) - h(x, z + d)))
             e.1.p += [x, y, z, n.x, n.y, n.z, tint.x, tint.y, tint.z, 1, x / uv, z / uv]
         } }

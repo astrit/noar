@@ -52,18 +52,18 @@ extension Mats {
             return m
         }
     }
-    static func fit(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, logo: Bool = false) -> SCNMaterial { person("noar", b, body: true, dyes: (main, second), logo: logo) }
+    static func fit(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, logo: Bool = false, pack: Bool = false) -> SCNMaterial { person("noar", b, body: true, dyes: (main, second), logo: logo || pack, pack: pack) }
     /// For pictures: only the clothes, without the arms or legs inside them
     static func empty(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, socks: Bool, text: String? = nil) -> SCNMaterial {
         let make: () -> SCNMaterial = { let m = fit(b, main, second, logo: text != nil).copy() as! SCNMaterial; m.isDoubleSided = true; var s = m.shaderModifiers!
             s[.surface] = s[.surface]!.replacingOccurrences(of: "float r0 = in.rm.x;", with: "float r0 = in.rm.x; if (r0 > 0.45 && r0 < \(socks ? 0.76 : 0.58)) { discard_fragment(); }"); m.shaderModifiers = s
             for (k, c) in [("dye", main), ("dye2", second)] { let v = hex(c.hex); m.setValue(NSValue(scnVector4: SCNVector4(pow(v.x, 2.2), pow(v.y, 2.2), pow(v.z, 2.2), 1)), forKey: k) }
-            if let text { m.setValue(Logo.picture(text, on: main), forKey: "logo"); m.setValue(NSValue(scnVector4: SCNVector4Zero), forKey: "bend") }; return m }
+            if let text { m.setValue(Logo.picture(text, on: main), forKey: "logo"); m.setValue(Mats.straight, forKey: "road") }; return m }
         return text == nil ? named("empty \(main) \(second) \(socks)", make) : make() // written ones change all the time, so they are not kept
     }
-    static func person(_ who: String, _ b: Bones, body: Bool, dyes: (Fit.Dye, Fit.Dye)? = nil, logo: Bool = false) -> SCNMaterial {
+    static func person(_ who: String, _ b: Bones, body: Bool, dyes: (Fit.Dye, Fit.Dye)? = nil, logo: Bool = false, pack: Bool = false) -> SCNMaterial {
         let ink = b.tattoo && body
-        return named("person \(dyes.map { "fit \($0.0) \($0.1)\(logo ? " logo" : "")" } ?? (ink ? who : body ? "body" : "head"))") {
+        return named("person \(dyes.map { "fit \($0.0) \($0.1)\(pack ? " pack" : logo ? " logo" : "")" } ?? (ink ? who : body ? "body" : "head"))") {
             let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = UIColor.white
             let tattoo = ink ? """
             float3 q0 = float3(abs(in.bp.x), in.bp.y, in.bp.z) - arm.xyz; float3 ad = float3(\(b.arm.x), \(b.arm.y), 0.0);
@@ -88,7 +88,7 @@ extension Mats {
                 float r0 = in.rm.x; float skinK = 1.0 - smoothstep(0.02, 0.06, abs(r0 - 0.5)), hairK = 1.0 - smoothstep(0.03, 0.07, abs(r0 - 0.62)), clothK = smoothstep(0.8, 0.87, r0);
                 float rough = r0, bump = 0.0; float px = length(fwidth(in.bp));
                 \(dyes == nil ? "" : "float k1 = smoothstep(0.79, 0.86, r0), kd = smoothstep(0.705, 0.725, r0); _surface.diffuse.rgb *= mix(float3(1.0), mix(dye2.rgb, dye.rgb, k1), kd); rough = mix(rough, 0.42, kd * (1.0 - k1));")
-                \(logo ? Logo.shader : "")
+                \(pack ? Logo.pack : logo ? Logo.shirt : "")
                 if (hairK > 0.01) {
                     float a = atan2(in.bp.x, in.bp.z + 0.045), d = length(in.bp - float3(0.0, 0.236, -0.045));
                     float s1 = pn(float3(sin(a) * 34.0, cos(a) * 34.0, d * 16.0)), s2 = pn(float3(sin(a) * 95.0, cos(a) * 95.0, d * 22.0)), f2 = 1.0 - smoothstep(0.0006, 0.002, px);
@@ -117,7 +117,11 @@ extension Mats {
 }
 
 final class Noar {
-    enum Mood { case idle, wave, run, jump, slide, fly, cheer, stumble, talk, point, hug, pull, flex, proud, clap, sit }
+    enum Mood { case idle, wave, run, walk, jump, slide, fly, cheer, stumble, talk, point, hug, pull, flex, proud, clap, sit, five }
+    /// Tricks on the trampoline
+    enum Trick: String, CaseIterable { case star, front, back, twist, seat, superman
+        var title: String { switch self { case .star: "Star jump"; case .front: "Front flip"; case .back: "Back flip"; case .twist: "Spin"; case .seat: "Seat drop"; case .superman: "Superman" } }
+        var icon: String { switch self { case .star: "⭐️"; case .front: "🤸"; case .back: "🙃"; case .twist: "🌀"; case .seat: "🪑"; case .superman: "🦸" } } }
     enum Who: String { case noar, kian, mum, dad, marta, sokol, astrit, gona, lulja, lona, agron, bekim, ndreca, zef, beni, besnik, burim, blerim, teodor, ferdinand, anton, kastriot, uka; var adult: Bool { self != .noar && self != .kian } }
     let root = SCNNode(), rig = SCNNode(), who: Who, bones: Bones
     let body = SCNNode(), chest = SCNNode(), head = SCNNode(), armL = SCNNode(), armR = SCNNode(), foreL = SCNNode(), foreR = SCNNode(), handL = SCNNode(), handR = SCNNode(), legL = SCNNode(), legR = SCNNode(), shinL = SCNNode(), shinR = SCNNode(), pack = SCNNode()
@@ -129,10 +133,16 @@ final class Noar {
     var phase: Float = 0
     var moodTime: Float = 0
     var seated = false // sits while idle, talking or waving
+    var ride = Ride.foot, duck: Float = 0 // what he rides, and how low he crouches on it
     var pace: Float = 0 // how fast their feet are dragged along
     var strain: Float = 0 // how hard they pull on the rope, 0...1
+    var carry: V3?, reach: V3?, bend: Float = 0 // the basket in his right hand, what the left hand goes for, and how far he bends down
+    var trick: (Trick, Float)? // which trick, and how far he is in it: 0...1
+    var deep = false // sits low, legs forward, as in a car
+    var tool = false // holds something at `grip` while standing
     var grip: (V3, V3)? // where the hands hold the rope: right, left, in the root's space
     var gaze: SIMD2<Float>? // look sideways and up
+    private var hopped = false
     private var last: Mood = .idle, wings: [SCNNode] = [], hatNode: SCNNode?, crown: SCNNode?, hat: Hat = .none, fist = false, blink: Float = 2, lid: Float = 0, squint: Float = 0, open: Float = 0, look = SIMD2<Float>(0, 0), k: Float, seed: Float
 
     init(hat: Hat = .none, who w: Who = .noar) {
@@ -159,9 +169,9 @@ final class Noar {
         if w == .noar { self.hat = hat; wear(hat) }
     }
     private static func bind(_ p: V3, _ z: Float = 0) -> simd_float4x4 { var m = simd_float4x4(simd_quatf(angle: z, axis: V3(0, 0, 1))); m.columns.3 = SIMD4(p, 1); return m }
-    /// The bag, with embroidered flags inside the sewn borders
+    /// The bag, with his words across the top and embroidered flags inside the sewn borders
     static func bag(_ c: Fit.Dye, _ b: Bones) -> SCNNode {
-        let n = Skins.plain("fit_pack", Mats.fit(b, c, c))
+        let n = Skins.plain("fit_pack", Mats.fit(b, c, c, pack: true))
         for (f, x, w) in [("flag_al", 0.0835, 0.081), ("flag_xk", -0.0115, 0.081), ("flag_ch", -0.095, 0.058)] as [(String, Float, CGFloat)] {
             let g = SCNPlane(width: w - 0.003, height: 0.055); g.cornerRadius = 0.004; g.materials = [Mats.patch(f)]
             let p = SCNNode(geometry: g); p.simdPosition = V3(x, -0.098, -0.2024); p.simdEulerAngles.y = .pi; n.addChildNode(p)
@@ -209,7 +219,7 @@ final class Noar {
         func put(_ name: String, _ mat: SCNMaterial) { let n = Skins.node(Skins.load(name, mat) { _ in [(0, 1)] }, [skull], [Self.bind(.zero)]); n.geometry!.materials = [mat]; skull.addChildNode(n); extras.append(n) }
         if cap != .none { put("fit_" + cap.rawValue, Mats.fit(bones, fit.capC, fit.capC)) }
         if fit.glasses != .none { put("fit_" + fit.glasses.rawValue, Mats.fit(bones, fit.glassesC, fit.glassesC)) }
-        pack.childNodes.first?.geometry?.materials = [Mats.fit(bones, fit.bag.dye, fit.bag.dye)]
+        pack.childNodes.first?.geometry?.materials = [Mats.fit(bones, fit.bag.dye, fit.bag.dye, pack: true)]
         if let m = h.model { let n = Kit.node(m), s: Float = h == .pharaoh ? 0.35 : 0.335; n.simdScale = V3(repeating: s); n.simdPosition = V3(0, 0.146 - 0.28 * s + (h == .sun ? 0.018 : 0), -0.01); hatSlot.addChildNode(n); hatNode = n }
     }
     /// Load every piece once, off the render thread, so trying things on is instant
@@ -245,6 +255,12 @@ final class Noar {
             aR = V3(s * 0.95, 0, -0.16); aL = V3(-s * 0.95, 0, 0.16); fR = V3(-1.45 - s * 0.2, 0.1, 0); fL = V3(-1.45 + s * 0.2, -0.1, 0); fists = true
             b = V3(0.16, s * 0.1, lean * 0.5); c = V3(0.07, -s * 0.26, 0); h = V3(-0.14, s * 0.12, -lean * 0.25); y = abs(co) * 0.06 - 0.04; rate = 30; wide = 0.4
             if mood == .stumble { let q = max(0, 1 - moodTime * 1.6); b.x += 0.7 * q; aR = lerp(aR, V3(-2.2, 0, -0.9), q); aL = lerp(aL, V3(-2.2, 0, 0.9), q); h.x -= 0.5 * q; wide = -0.5; talk = 0.7 }
+        case .walk: // a quiet stroll
+            phase += dt * (3.4 + speed * 2.6); let s = sin(phase), co = cos(phase)
+            lR = V3(-s * 0.5 - 0.04, 0, -0.02); lL = V3(s * 0.5 - 0.04, 0, 0.02); sR = V3(max(0, co) * 0.8 + 0.06, 0, 0); sL = V3(max(0, -co) * 0.8 + 0.06, 0, 0)
+            aR = V3(s * 0.42, 0, -0.12); aL = V3(-s * 0.42, 0, 0.12); fR = V3(-0.35, 0, 0); fL = fR; b = V3(0.03, s * 0.05, 0); c = V3(0, -s * 0.09, 0); h.y = sin(t * 0.7) * 0.2; y = -0.015 - abs(s) * 0.02; rate = 16
+        case .five: // the right hand goes up and claps against another one
+            let q = ease(min(moodTime / 0.38, 1)), z = max(0, 1 - abs(moodTime - 0.45) * 6); aR = V3(-1.9 * q - z * 0.35, 0.1, -0.25); fR = V3(-0.75 * q + z * 0.5, 0, 0); aL = V3(0.25, 0, 0.3); c.x = z * 0.1; h.x = -0.1; rate = 20; wide = 1; talk = 0.4
         case .jump:
             lR = V3(-1.25, 0, 0); sR = V3(1.5, 0, 0); lL = V3(0.35, 0, 0); sL = V3(0.9, 0, 0)
             aR = V3(-2.6, 0, -0.5); aL = V3(-1.1, 0, 0.9); fR = V3(-0.4, 0, 0); fL = V3(-0.6, 0, 0); b = V3(0.08, 0, lean * 0.4); c.x = -0.1; h = V3(-0.15, 0, 0); wide = 1; talk = 0.5
@@ -264,6 +280,7 @@ final class Noar {
             if mood == .proud { aR = V3(0.45, 0.2, -0.72); fR = V3(-1.75, 0, 0.35); aL = V3(0.45, -0.2, 0.72); fL = V3(-1.75, 0, -0.35); c.x = -0.1; h.x -= 0.06; wide = 0.9 }
             if mood == .clap { let q = abs(sin(t * 7)); aR = V3(-0.85, 0.1, -0.05); fR = V3(-1.0, 0, 0.46 - q * 0.36); aL = V3(-0.85, -0.1, 0.05); fL = V3(-1.0, 0, -0.46 + q * 0.36); wide = 0.9; talk = 0.2 }
             if seated { lR = V3(-1.5, 0, -0.1); lL = V3(-1.5, 0, 0.1); sR = V3(1.5, 0, 0); sL = V3(1.5, 0, 0); b.x = 0; y = (0.6 / Bones.unit - bones.hip) / k }
+            if deep { lR = V3(-1.42, 0, -0.08); lL = V3(-1.42, 0, 0.08); sR = V3(0.62, 0, 0); sL = sR; b.x = -0.1; h.x += 0.08 }
             if mood == .point { aR = V3(-1.6, -0.25, -0.2); fR = V3(-0.08, 0, 0); h.y -= 0.25 }
         case .cheer:
             let j = pow(abs(sin(t * 4.6)), 1.3); y = j * 0.2 - 0.05; aR = V3(-0.25, 0, -2.65 + sin(t * 9.2) * 0.16); aL = V3(-0.25, 0, 2.65 - sin(t * 9.2) * 0.16); fR = V3(-0.45, 0, 0); fL = fR; fists = true
@@ -279,11 +296,45 @@ final class Noar {
         case .hug:
             let g = sin(t * 7) * 0.05; aR = V3(-0.9, 0.3, -0.12); aL = V3(-0.9, -0.3, 0.12); fR = V3(-1.35, 0, 0.35); fL = V3(-1.35, 0, -0.35); b = V3(0.05, 0, g); h = V3(-0.05, 0, -g * 2); rate = 12; wide = 1
         }
+        if ride != .foot, mood != .hug { // on wheels
+            var seat = V3.zero, turn: Float = 0; let w = lean * 0.5, q = duck; fists = ride != .skate; h = V3(-0.05, -lean * 0.3, 0); y = 0; rate = 18; wide = mood == .jump ? 1 : 0.4; frown = 0; talk = mood == .jump ? 0.5 : 0
+            func leg(_ f: SIMD2<Float>) -> (Float, Float) { // reach a point (forward, down) from the hip, knee in front
+                let a = bones.thigh, c = bones.shin + 0.05, l = min(max(simd_length(f), 0.16), (a + c) * 0.995), k = acos((a * a + c * c - l * l) / (2 * a * c)), u = acos((a * a + l * l - c * c) / (2 * a * l)); return (-(atan2(f.x, f.y) + u), .pi - k) }
+            switch ride {
+            case .skate: // sideways, knees soft, arms out for balance
+                turn = 1.5; seat = V3(-0.02, 0.17 - q * 0.36 - (mood == .jump ? 0.05 : 0.03), 0); b = V3(0.1 + q * 0.5, 0, w); c = V3(0.08 + q * 0.35, -0.6, 0); h = V3(-0.1 - q * 0.6, -0.8, 0)
+                let k = q * 0.75 + (mood == .jump ? 0.42 : 0.14); lR = V3(-k - 0.12 - b.x, 0, -0.34); lL = V3(-k - 0.12 - b.x, 0, 0.34); sR = V3(k * 2, 0, 0); sL = sR
+                let u = mood == .jump ? Float(0.75) : sin(t * 2.2) * 0.1; aR = V3(-0.15, 0, -1.05 - u); aL = V3(-0.15, 0, 1.05 + u); fR = V3(-0.35, 0, 0); fL = V3(-0.35, 0, 0)
+            case .bike:
+                phase += dt * speed * 0.72; seat = V3(0, 0.02 + (mood == .jump ? 0.06 : 0) - q * 0.12, -0.26); b = V3(0.42 + q * 0.4, 0, w); c = V3(0.12, 0, 0); h = V3(-0.42 - q * 0.45, -lean * 0.3, 0)
+                func pedal(_ a: Float) -> (Float, Float) { leg(SIMD2(0.23 + cos(a) * 0.085, 0.41 - sin(a) * 0.085)) }
+                let r = pedal(-phase), l = pedal(-phase + .pi); lR = V3(r.0 - b.x, 0, -0.05); sR = V3(r.1, 0, 0); lL = V3(l.0 - b.x, 0, 0.05); sL = V3(l.1, 0, 0); rate = 40; grip = (V3(-0.25, 0.99, 0.31), V3(0.25, 0.99, 0.31))
+            default: // sitting in the bucket
+                seat = V3(0, -0.24 + (mood == .jump ? 0.07 : 0) - q * 0.36, -0.07); b = V3(-0.02 + q * 0.3, 0, w * 0.6); c = V3(0.05 + q * 0.4, 0, 0); h = V3(-q * 0.5, -lean * 0.3, 0); lR = V3(-1.45, 0, -0.16); lL = V3(-1.45, 0, 0.16); sR = V3(2.35, 0, 0); sL = sR; grip = (V3(-0.14, 0.81, 0.32), V3(0.14, 0.81, 0.32))
+            }
+            if mood == .stumble { let k = max(0, 1 - moodTime * 1.6); b.z += sin(moodTime * 22) * 0.2 * k; wide = -0.5; talk = 0.7 }
+            rig.simdPosition = damp(rig.simdPosition, seat, 16, dt); rig.simdEulerAngles.y = turn
+        } else if hopped { rig.simdPosition = .zero; rig.simdEulerAngles.y = 0; grip = nil }
+        if let (k, u) = trick { // on the trampoline: the pose fills the middle of the jump
+            let q = ease(min(1, min(u, 1 - u) * 4.5)); wide = 1; talk = 0.6; rate = 26; y = 0
+            func to(_ a: V3, _ f: V3, _ l: V3, _ s: V3, _ bb: V3 = .zero, _ hh: V3 = .zero) { func m(_ v: V3) -> V3 { V3(v.x, -v.y, -v.z) }; aR = lerp(V3(-0.6, 0, -0.5), a, q); aL = lerp(V3(-0.6, 0, 0.5), m(a), q); fR = lerp(V3(-0.4, 0, 0), f, q); fL = lerp(V3(-0.4, 0, 0), m(f), q); lR = l * q; lL = m(l) * q; sR = s * q; sL = s * q; b = bb * q; c = V3(-0.05, 0, 0); h = hh * q }
+            switch k {
+            case .star: to(V3(-0.1, 0, -2.25), V3(-0.05, 0, 0), V3(0, 0, -0.75), .zero, .zero, V3(-0.2, 0, 0))
+            case .front, .back: to(V3(-1.15, 0, -0.1), V3(-0.9, 0, 0.2), V3(-2.05, 0, -0.12), V3(2.1, 0, 0), V3(0.35, 0, 0), V3(0.35, 0, 0))
+            case .twist: to(V3(-0.75, 0.5, 0.1), V3(-1.9, 0, 0.5), .zero, .zero)
+            case .seat: to(V3(0.35, 0, -0.5), V3(-0.1, 0, 0), V3(-1.5, 0, -0.1), V3(0.05, 0, 0), V3(-0.08, 0, 0))
+            case .superman: to(V3(-2.95, 0, -0.15), V3(-0.05, 0, 0), V3(0.12, 0, -0.06), V3(0.1, 0, 0), .zero, V3(-0.65, 0, 0)) }
+        }
+        if bend > 0.001 { b.x += 0.5 * bend; c.x += 0.42 * bend; h.x -= 0.25 * bend; y -= 0.13 * bend; lR.x = lerp(lR.x, -1.35, bend); lL.x = lerp(lL.x, -0.85, bend); sR.x = lerp(sR.x, 1.3, bend); sL.x = lerp(sL.x, 1.15, bend); rate = max(rate, 16) }
+        if carry != nil { fists = true }
+        hopped = ride != .foot && mood != .hug; let holds = (hopped && ride != .skate || tool && ride == .foot && [.idle, .talk].contains(mood)) && grip != nil
         func set(_ n: SCNNode, _ v: V3) { n.simdEulerAngles = damp(n.simdEulerAngles, v, rate, dt) }
         set(foreR, fR); set(foreL, fL); set(legR, lR); set(legL, lL); set(shinR, sR); set(shinL, sL); set(body, b); set(chest, c); set(head, h)
-        if mood != .pull || grip == nil { set(armR, aR); set(armL, aL) }
+        if (mood != .pull && !holds) || grip == nil { set(armR, aR); set(armL, aL) }
         body.simdPosition.y = damp(body.simdPosition.y, bones.hip + y * k, 25, dt)
         if mood == .pull, let g = grip { hold(armR, foreR, g.0 / Bones.unit, -1); hold(armL, foreL, g.1 / Bones.unit, 1) }
+        if holds, let g = grip { hold(armR, foreR, (g.0 - rig.simdPosition) / Bones.unit, -1); hold(armL, foreL, (g.1 - rig.simdPosition) / Bones.unit, 1) }
+        if let g = carry { hold(armR, foreR, (g - rig.simdPosition) / Bones.unit, -1) }; if let g = reach { hold(armL, foreL, (g - rig.simdPosition) / Bones.unit, 1) }
         if fists != fist { fist = fists; for n in [handL, handR] { n.childNodes[0].geometry = Kit.geo(fists ? "fist" : "hand", Mats.sculpt(bones.tint)) } }
         pack.simdEulerAngles.x = mood == .run ? sin(phase * 2) * 0.06 : 0
         for (i, w) in wings.enumerated() { let f = sin(t * 9) * 0.45; w.simdEulerAngles = V3(0.1, (i == 0 ? -1 : 1) * (0.25 + f * 0.6), (i == 0 ? 1 : -1) * (0.25 + f)) }

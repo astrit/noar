@@ -23,11 +23,12 @@ final class Eyes {
 }
 
 enum Hat: String, CaseIterable, Codable, Identifiable {
-    case none, explorer, pharaoh, falcon, sun
+    case none, straw, explorer, pharaoh, falcon, sun
+    static let prize = Hat.straw // cannot be bought: Babi John gives it to a good gardener
     var id: String { rawValue }
-    var model: String? { switch self { case .none: nil; case .explorer: "hat_explorer"; case .pharaoh: "hat_pharaoh"; case .falcon: "hat_falcon"; case .sun: "hat_sun" } }
-    var title: String { switch self { case .none: "No hat"; case .explorer: "Explorer"; case .pharaoh: "Pharaoh"; case .falcon: "Horus"; case .sun: "Sun Crown" } }
-    var cost: Int { switch self { case .none: 0; case .explorer: 60; case .pharaoh: 200; case .falcon: 400; case .sun: 800 } }
+    var model: String? { switch self { case .none: nil; case .straw: "hat_straw"; case .explorer: "hat_explorer"; case .pharaoh: "hat_pharaoh"; case .falcon: "hat_falcon"; case .sun: "hat_sun" } }
+    var title: String { switch self { case .none: "No hat"; case .straw: "Gardener"; case .explorer: "Explorer"; case .pharaoh: "Pharaoh"; case .falcon: "Horus"; case .sun: "Sun Crown" } }
+    var cost: Int { switch self { case .none, .straw: 0; case .explorer: 60; case .pharaoh: 200; case .falcon: 400; case .sun: 800 } }
 }
 
 /// Sleepy mummy. Wobbles, yawns, gives hugs.
@@ -90,6 +91,32 @@ final class Cat {
         } else {
             for l in legs { l.simdEulerAngles.x = 0 }; body.simdEulerAngles.x = 0; body.simdPosition.y = 0.27
             tail.simdEulerAngles = V3(0, sin(t * 1.8) * 0.5, sin(t * 2.3) * 0.18); head.simdEulerAngles = V3(sin(t * 1.1) * 0.08, sin(t * 0.7) * 0.4, sin(t * 0.9) * 0.12)
+        }
+        eyes.update(dt, t)
+    }
+}
+
+/// Noizy or Tayna, with the name above
+final class Dog {
+    let root = SCNNode(), tag: SCNNode; private let body: SCNNode, head: SCNNode, tail: SCNNode, legs: [SCNNode], eyes: Eyes
+    var speed: Float = 0, happy: Float = 0; private var phase: Float = 0, still: Float = 0, sit: Float = 1
+    init(_ name: String) {
+        let n = name.lowercased(); body = joint(root, V3(0, 0.46, 0), n + "_body"); head = joint(body, V3(0, 0.285, 0.325), n + "_head"); tail = joint(body, V3(0, 0.06, -0.27), n + "_tail")
+        legs = [V3(-0.075, -0.06, 0.16), V3(0.075, -0.06, 0.16), V3(-0.08, -0.06, -0.2), V3(0.08, -0.06, -0.2)].map { [body] in joint(body, $0, n + "_leg") }
+        eyes = Eyes(head, x: 0.045, y: 0.058, z: 0.088, size: V3(0.021, 0.024, 0.018), toe: 0.2, mat: Mats.sculpt(hex(0xa8703c)))
+        tag = Kit.card(0.78, 0.24, Mats.tag(name), V3(0, 1.12, 0)); tag.renderingOrder = 5; root.addChildNode(tag)
+    }
+    func update(_ dt: Float, _ t: Float) {
+        happy = max(0, happy - dt); let run = speed > 0.5; still = run || happy > 0 ? 0 : still + dt; sit = damp(sit, still > 0.8 ? 1 : 0, 7, dt)
+        let wag = sin(t * (happy > 0 ? 22 : 11)) * (happy > 0 ? 0.75 : 0.45)
+        if run {
+            phase += dt * (7 + speed * 1.5); let s = sin(phase); for (i, l) in legs.enumerated() { l.simdEulerAngles.x = sin(phase + (i < 2 ? 0 : 2.5) + Float(i % 2) * 0.5) * min(0.9, 0.35 + speed * 0.1) }
+            body.simdEulerAngles.x = s * 0.1; body.simdPosition.y = 0.47 + abs(cos(phase)) * 0.06; head.simdEulerAngles = V3(-s * 0.08, 0, 0); tail.simdEulerAngles = V3(0.25, wag * 0.6, 0)
+        } else { // sits down after a moment: the back goes low, the front legs stay straight
+            let hop = happy > 0 ? abs(sin(happy * 9)) * 0.2 : 0
+            body.simdEulerAngles.x = -0.45 * sit; body.simdPosition.y = lerp(0.46, 0.365, sit) + hop
+            for (i, l) in legs.enumerated() { l.simdEulerAngles.x = (i < 2 ? 0.45 : -0.65) * sit }
+            head.simdEulerAngles = V3(0.4 * sit + sin(t * 1.1) * 0.06, sin(t * 0.8) * 0.3, sin(t * 0.6) * 0.16); tail.simdEulerAngles = V3(-0.5 * sit, wag, 0)
         }
         eyes.update(dt, t)
     }

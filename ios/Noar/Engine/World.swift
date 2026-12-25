@@ -62,7 +62,8 @@ enum Pyramid {
         func course(_ hw: Float, _ y0: Float, _ y1: Float, _ m: SCNMaterial, uv: Float = 7) {
             let c = -W / 2, z0 = c + hw, z1 = c - hw
             if door && y0 < 8 && hw > 8 {
-                b.box(m, V3(-hw, y0, z1), V3(-4.4, y1, z0), uv: uv, ao: 0.72); b.box(m, V3(4.4, y0, z1), V3(hw, y1, z0), uv: uv, ao: 0.72)
+                b.box(m, V3(-hw, y0, z1), V3(-4.4, y1, z0), uv: uv, skip: "-y+x", ao: 0.72); b.box(m, V3(4.4, y0, z1), V3(hw, y1, z0), uv: uv, skip: "-y-x", ao: 0.72)
+                b.box(m, V3(-4.5, y0, -4), V3(-4.4, y1, z0), uv: uv, skip: "-y-x", ao: 0.72); b.box(m, V3(4.4, y0, -4), V3(4.5, y1, z0), uv: uv, skip: "-y+x", ao: 0.72)
                 if y1 > 8 { b.box(m, V3(-4.4, 8, z1), V3(4.4, y1, z0), uv: uv, skip: "") }
             } else { b.box(m, V3(-hw, y0, z1), V3(hw, y1, z0), uv: uv, ao: 0.72) }
         }
@@ -123,7 +124,7 @@ enum Pyramid {
 final class World {
     static let seg: Float = 12
     enum Room: CaseIterable { case corridor, hall, gallery, bridge, vault }
-    let t: Theme; var r: Rand
+    let t: Theme; var r: Rand, road = Road()
     init(_ t: Theme, seed: Int) { self.t = t; r = Rand(seed) }
     private var wall: SCNMaterial { Mats.tex(t.wall) }
     private var glyph: SCNMaterial { Mats.tex(t.glyph, rough: t.glyph == "wall_blue" ? 0.25 : 0.85) }
@@ -137,17 +138,21 @@ final class World {
     func dune(_ x: Float, _ z: Float) -> Float {
         let a = abs(x), k = ease((a - 4.4) / 26)
         var h = (noise2(x * 0.045 + 40, z * 0.045) * 7.5 + noise2(x * 0.13, z * 0.13 + 9) * 1.5 - 1.6) * k + 0.25 * ease((a - 3.9) / 1.6) * noise2(x * 0.6, z * 0.6)
-        if t.river && x > 6 { let bank = ease((x - 11) / 7) * (1 - ease((x - 46) / 10)); h = lerp(h, -2.2, bank) }
+        if !road.corners.isEmpty { // flat where it meets the land round the corner
+            let w = road.room(x < 0 ? -1 : 1, -z); if w < 75 { h *= ease((w - a) / 9) }
+            if t.river && x > 6 { h = lerp(h, -2.2, ease((x - 11) / 7) * (1 - ease((x - 46) / 10)) * ease((w - 56) / 14)) }
+        } else if t.river && x > 6 { let bank = ease((x - 11) / 7) * (1 - ease((x - 46) / 10)); h = lerp(h, -2.2, bank) }
         return h - 0.06
     }
     func outdoor(_ i: Int, last: Bool = false) -> SCNNode {
-        let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, z1 = z0 - Self.seg
-        b.quad(floor, V3(-3.3, 0, z0), V3(3.3, 0, z0), V3(3.3, 0, z1), V3(-3.3, 0, z1), uv: 3.3)
-        for s in [Float(-1), 1] { for k in 0..<4 { let z = z0 - Float(k) * 3; if r.chance(0.86) { let h = 0.2 + r.next() * 0.16; b.box(wall, V3(s > 0 ? 3.3 : -3.85, -0.1, z - 2.92), V3(s > 0 ? 3.85 : -3.3, h, z), uv: 3) } } }
-        b.terrain(sand, x0: -75, x1: -3.3, z0: z0, z1: z1, nx: 26, nz: 6, dune); b.terrain(sand, x0: 3.3, x1: 75, z0: z0, z1: z1, nx: 26, nz: 6, dune)
+        let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, z1 = z0 - Self.seg, bend = road.corner(i), wet = t.river && (road.corners.isEmpty || max(road.room(1, -z0), road.room(1, -z1)) > 56)
+        func fits(_ x: Float, _ z: Float) -> Bool { road.corners.isEmpty || abs(x) < road.room(x < 0 ? -1 : 1, -z) - 1.5 }
+        if let c = bend { round(b, n, c, z0) } else { b.quad(floor, V3(-3.3, 0, z0), V3(3.3, 0, z0), V3(3.3, 0, z1), V3(-3.3, 0, z1), uv: 3.3) }
+        for s in [Float(-1), 1] { let m = bend == nil ? 4 : 12, l = Self.seg / Float(m); for k in 0..<m { let z = z0 - Float(k) * l; if r.chance(0.86) { let h = 0.2 + r.next() * 0.16; b.box(wall, V3(s > 0 ? 3.3 : -3.85, -0.1, z - l + 0.08), V3(s > 0 ? 3.85 : -3.3, h, z), uv: 3) } } }
+        for s in [Float(-1), 1] { let w: ((Float) -> Float)? = road.corners.isEmpty ? nil : { [road] z in road.room(s, -z) }; b.terrain(sand, x0: s < 0 ? -75 : 3.3, x1: s < 0 ? -3.3 : 75, z0: z0, z1: z1, nx: 26, nz: bend == nil ? 6 : 12, reach: w, dune) }
         n.add(b.node())
-        if t.river {
-            let w = SCNPlane(width: 44, height: CGFloat(Self.seg)); w.widthSegmentCount = 4; w.heightSegmentCount = 6; w.materials = [Mats.water]
+        if wet {
+            let w = SCNPlane(width: 44, height: CGFloat(Self.seg)); w.widthSegmentCount = 4; w.heightSegmentCount = bend == nil ? 6 : 12; w.materials = [Mats.water]
             let q = SCNNode(geometry: w); q.simdPosition = V3(33, -0.85, (z0 + z1) / 2); q.simdEulerAngles.x = -.pi / 2; q.castsShadow = false; n.add(q)
             for _ in 0..<3 { let x = r.range(9.5, 13.5), z = r.range(z1, z0); n.add(Kit.node(r.chance(0.6) ? "reeds" : "flowers", V3(x, max(dune(x, z), -0.9), z), yaw: r.range(0, 6), scale: r.range(1, 1.7), mat: Self.leaf, shadow: false)) }
             if i % 5 == 2 { let bt = Kit.node("boat", V3(22, -0.75, (z0 + z1) / 2), yaw: 0.3, scale: 2.2, mat: Self.leaf); n.add(bt); bt.runAction(.repeatForever(.sequence([.rotateBy(x: 0, y: 0, z: 0.06, duration: 1.6), .rotateBy(x: 0, y: 0, z: -0.06, duration: 1.6)]))) }
@@ -156,17 +161,17 @@ final class World {
         let kind = i % 4
         for s in [Float(-1), 1] {
             let z = z0 - r.range(3, 9)
-            func put(_ m: String, _ x: Float, _ sc: Float, yaw: Float = 0, leafy: Bool = false, sink: Float = 0) { let px = x * s; n.add(Kit.node(m, V3(px, dune(px, z) - sink, z), yaw: yaw, scale: sc, mat: leafy ? Self.leaf : nil)) }
+            func put(_ m: String, _ x: Float, _ sc: Float, yaw: Float = 0, leafy: Bool = false, sink: Float = 0) { let px = x * s; guard bend == nil, fits(px + s * 1.5, z) else { return }; n.add(Kit.node(m, V3(px, dune(px, z) - sink, z), yaw: yaw, scale: sc, mat: leafy ? Self.leaf : nil)) }
             switch kind {
             case 0: put("palm", r.range(6.5, 8.5), r.range(0.95, 1.35), yaw: r.range(0, 6), leafy: true)
             case 1: s < 0 || !t.river ? put(t.guardian, 6.4, t.guardian.hasPrefix("statue") ? 1.15 : 1.3, yaw: -s * 0.7) : put("obelisk_lo", 5.6, 0.95)
             case 2: put(r.chance(0.5) ? "column_lo" : "obelisk_lo", 5.4, r.range(0.8, 1), yaw: r.range(0, 6))
             default: put("sphinx_lo", 6.6, 0.95, yaw: -s * 1.2)
             }
-            for _ in 0..<3 { let x = s * r.range(5, 13), zz = r.range(z1, z0), m = r.pick(["bush", "rock", "bush", "reeds", "rock"]); if t.river && x > 9 { continue }; n.add(Kit.node(m, V3(x, dune(x, zz), zz), yaw: r.range(0, 6), scale: m == "rock" ? r.range(0.3, 0.85) : r.range(0.8, 1.5), mat: m == "rock" ? nil : Self.leaf, shadow: abs(x) < 9)) }
-            if r.chance(0.55) { let x = s * (t.river && s > 0 ? r.range(52, 62) : r.range(15, 30)), zz = r.range(z1, z0); n.add(Kit.node("palm", V3(x, dune(x, zz) - 0.2, zz), yaw: r.range(0, 6), scale: r.range(1, 1.8), mat: Self.leaf, shadow: false)) }
+            for _ in 0..<3 { let x = s * r.range(5, 13), zz = r.range(z1, z0), m = r.pick(["bush", "rock", "bush", "reeds", "rock"]); if t.river && x > 9 || !fits(x, zz) { continue }; n.add(Kit.node(m, V3(x, dune(x, zz), zz), yaw: r.range(0, 6), scale: m == "rock" ? r.range(0.3, 0.85) : r.range(0.8, 1.5), mat: m == "rock" ? nil : Self.leaf, shadow: abs(x) < 9)) }
+            if r.chance(0.55) { let x = s * (t.river && s > 0 ? r.range(52, 62) : r.range(15, 30)), zz = r.range(z1, z0); if fits(x, zz) { n.add(Kit.node("palm", V3(x, dune(x, zz) - 0.2, zz), yaw: r.range(0, 6), scale: r.range(1, 1.8), mat: Self.leaf, shadow: false)) } }
         }
-        if i % 6 == 3 { let x: Float = -11; n.add(Kit.node("camel_lo", V3(x, dune(x, z0 - 5), z0 - 5), yaw: 1.3, scale: 1.05)) }
+        if i % 6 == 3, fits(-14, z0 - 5), bend == nil { let x: Float = -11; n.add(Kit.node("camel_lo", V3(x, dune(x, z0 - 5), z0 - 5), yaw: 1.3, scale: 1.05)) }
         return n
     }
     static var leaf: SCNMaterial { Mats.named("leaf") { let m = Mats.sculpt().copy() as! SCNMaterial; m.isDoubleSided = true; return m } }
@@ -179,8 +184,8 @@ final class World {
         for k in 0..<2 { let c = Kit.card(2.6, CGFloat(h + 1), Mats.glow("shaft", lerp(t.sun, t.trim, 0.12), 0.075), V3(x, h / 2, z), billboard: false); c.simdEulerAngles = V3(0, Float(k) * .pi / 2 + 0.6, 0.22); c.renderingOrder = 6; n.add(c) }
     }
     /// wall facing inwards; s = -1 left, 1 right
-    private func side(_ b: Build, _ m: SCNMaterial, _ s: Float, _ x: Float, _ y0: Float, _ y1: Float, _ z0: Float, _ z1: Float, uv: Float = 3, c0: Float = 1, c1: Float = 1) {
-        let lo = V3(repeating: c0), hi = V3(repeating: c1), o = SIMD2<Float>(0, y0 / uv)
+    private func side(_ b: Build, _ m: SCNMaterial, _ s: Float, _ x: Float, _ y0: Float, _ y1: Float, _ z0: Float, _ z1: Float, uv: Float = 3, c0: Float = 1, c1: Float = 1, along: Float = 0) {
+        let lo = V3(repeating: c0), hi = V3(repeating: c1), o = SIMD2<Float>(along, y0 / uv)
         if s < 0 { b.quad(m, V3(-x, y0, z0), V3(-x, y0, z1), V3(-x, y1, z1), V3(-x, y1, z0), uv: uv, uv0: o, col: [lo, lo, hi, hi]) } else { b.quad(m, V3(x, y0, z1), V3(x, y0, z0), V3(x, y1, z0), V3(x, y1, z1), uv: uv, uv0: o, col: [lo, lo, hi, hi]) }
     }
     private func band(_ b: Build, _ s: Float, _ x: Float, _ y0: Float, _ y1: Float, _ z0: Float, _ z1: Float) {
@@ -193,6 +198,34 @@ final class World {
         let d = V3(repeating: 0.45), l = V3(repeating: 0.85)
         if x > 3.3 { b.quad(floor, V3(-x, -0.02, z0), V3(-3.3, -0.02, z0), V3(-3.3, -0.02, z1), V3(-x, -0.02, z1), uv: 3.3, col: [d, l, l, d]); b.quad(floor, V3(3.3, -0.02, z0), V3(x, -0.02, z0), V3(x, -0.02, z1), V3(3.3, -0.02, z1), uv: 3.3, col: [l, d, d, l]) }
         for s in [Float(-1), 1] { b.box(gold, V3(s * 3.3 - 0.06, 0, z1), V3(s * 3.3 + 0.06, 0.05, z0), uv: 2, ao: 1) }
+    }
+    /// The floor of a corner, in strips so that it can bend, and golden arrows on the outside
+    private func round(_ b: Build, _ n: SCNNode, _ c: Road.Corner, _ z0: Float) {
+        let m = 12, l = Self.seg / Float(m)
+        for k in 0..<m { let z = z0 - Float(k) * l; b.quad(floor, V3(-3.3, 0, z), V3(3.3, 0, z), V3(3.3, 0, z - l), V3(-3.3, 0, z - l), uv: 3.3, uv0: SIMD2(0, -Float(k + 1) * l / 3.3)) }
+        let wood = Mats.solid(hex(0x3a2212), rough: 0.7), shine = Mats.solid(hex(0xffc93c), rough: 0.35, metal: 0.4), o = -c.d
+        for k in 0..<4 {
+            let z = z0 - 2.4 - Float(k) * 2.4, x = o * 3.62, d = c.d // boards that face the runner
+            b.box(wood, V3(x - 0.78, 0.55, z - 0.1), V3(x + 0.78, 2.05, z), skip: "", ao: 0.9); for q in [Float(-0.6), 0.6] { b.box(wood, V3(x + q - 0.07, 0, z - 0.1), V3(x + q + 0.07, 0.6, z - 0.02), skip: "") }
+            for (a, w) in [(Float(-0.42), Float(0.36)), (0.1, 0.36)] { let y: Float = 1.3, x0 = x + a * d, h: Float = 0.52, f = z + 0.02 // two chevrons
+                for v in [Float(1), -1] { let p = [V3(x0, y + v * h, f), V3(x0 + w * 0.75 * d, y + v * h, f), V3(x0 + (w * 0.75 + 0.36) * d, y, f), V3(x0 + 0.36 * d, y, f)]; (v * d > 0) ? b.quad(shine, p[3], p[2], p[1], p[0]) : b.quad(shine, p[0], p[1], p[2], p[3]) } }
+        }
+    }
+    /// A corridor that goes round a corner
+    func bendRoom(_ i: Int, _ c: Road.Corner) -> SCNNode {
+        let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, m = 10, l = Self.seg / Float(m); round(b, n, c, z0)
+        for k in 0..<m {
+            let a = z0 - Float(k) * l, e = a - l, u = Float(k) * l
+            ceil(b, 3.8, 6.4, a, e); for s in [Float(-1), 1] {
+                func strip(_ q: SCNMaterial, _ y0: Float, _ y1: Float, _ uv: Float, _ c0: Float, _ c1: Float) { side(b, q, s, 3.8, y0, y1, a, e, uv: uv, c0: c0, c1: c1, along: s < 0 ? u / uv : -(u + l) / uv) }
+                strip(wall, 0, 0.9, 3, 0.4, 0.85); strip(glyph, 0.9, 4.3, 3.4, 0.85, 1); strip(wall, 5.1, 6.4, 3, 1, 0.5)
+                let f = Float(k) / Float(m) * 2, g = Float(k + 1) / Float(m) * 2
+                if s < 0 { b.quad(frieze, V3(-3.79, 4.3, a), V3(-3.79, 4.3, e), V3(-3.79, 5.1, e), V3(-3.79, 5.1, a), uvs: [SIMD2(f, 1), SIMD2(g, 1), SIMD2(g, 0), SIMD2(f, 0)]) } else { b.quad(frieze, V3(3.79, 4.3, e), V3(3.79, 4.3, a), V3(3.79, 5.1, a), V3(3.79, 5.1, e), uvs: [SIMD2(-g, 1), SIMD2(-f, 1), SIMD2(-f, 0), SIMD2(-g, 0)]) }
+                b.box(gold, V3(s * 3.3 - 0.05, 0, e), V3(s * 3.3 + 0.05, 0.05, a), uv: 2, ao: 1)
+            }
+        }
+        for z in [z0 - 0.5, z0 - 11.5] { for s in [Float(-1), 1] { b.box(wall, V3(s > 0 ? 3.35 : -3.8, 0, z - 0.45), V3(s > 0 ? 3.8 : -3.35, 6.4, z + 0.45), ao: 0.5); b.box(gold, V3(s > 0 ? 3.3 : -3.8, 5.1, z - 0.5), V3(s > 0 ? 3.8 : -3.3, 5.35, z + 0.5), uv: 2, skip: "", ao: 1) }; b.box(wall, V3(-3.8, 5.9, z - 0.4), V3(3.8, 6.4, z + 0.4), skip: "+y") }
+        fire(n, V3(3.05 * c.d, 0, z0 - 3)); fire(n, V3(3.05 * c.d, 0, z0 - 9)); n.add(b.node()); return n
     }
     func room(_ kind: Room, _ i: Int, frame: Bool) -> SCNNode {
         let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, z1 = z0 - Self.seg

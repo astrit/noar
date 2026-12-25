@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false
+struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false, babi = false, list: [Garden.Fruit: Int]?, hand: VisitStage.Hand?, reward = false, bed: VisitStage.Plot?, told: Set<VisitStage.Plot> = [], ride = false, track = [0, 0], bounce = false
     var game = false, solo = false, pulling = false, won = false, card = false, intro: Int?, turn = 0, rope: Float = 0 // the tug of war
     var hosts: Int { Gurrakoc.hosts.filter(met.contains).count } }
 
@@ -37,14 +37,59 @@ struct VisitView: View {
                     if v.game { if !v.card, v.intro == nil, v.pulling || v.won && v.lines.isEmpty { ropeBar(v.rope) } } else if !v.photo, !v.met.isEmpty { Pill(icon: goal.0, text: goal.1).padding(.top, 5) }; Spacer()
                     if v.flowers > 0, !v.photo, !v.game { Pill(icon: "💐", text: "\(v.flowers)").padding(.top, 5) } else { Color.clear.frame(width: 50, height: 50) }
                 }
-                if let t = m.toast { Text(t).font(rounded(24, .black)).engraved().multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 14).background(StoneFace(color: teal, radius: 12, depth: 4)).transition(.scale.combined(with: .opacity)) }
+                if let l = v.list, v.lines.isEmpty, !v.photo, !v.game { basket(l) }
+                if let t = m.toast, !v.reward { Text(t).font(rounded(24, .black)).engraved().multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 14).background(StoneFace(color: teal, radius: 12, depth: 4)).transition(.scale.combined(with: .opacity)) }
                 if let s = m.aside { HStack(spacing: 12) { Face(who: s.who, size: 50); VStack(alignment: .leading, spacing: 2) { Text(s.who.name).font(rounded(17, .black)).foregroundStyle(orange); Text(s.text).font(rounded(20, .bold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0) }.papyrus(16).frame(maxWidth: 480).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                if v.done { finale } else if v.card { crowned } else if let i = v.intro { player(Gurrakoc.intro[i], i) } else if v.pulling { pullButton } else if v.lines.indices.contains(v.line) { panel(v.lines[v.line]) }
-                else if !v.photo, !v.game { if let p = v.near { BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 1 { Pill(icon: "👆", text: "Drag to walk") } }
-            }.padding(.horizontal, 16).padding(.vertical, 10).animation(.spring(duration: 0.3), value: v.near).animation(.spring(duration: 0.3), value: v.line).animation(.spring(duration: 0.4), value: v.intro)
+                if v.done { finale } else if v.reward { prize } else if v.card { crowned } else if let i = v.intro { player(Gurrakoc.intro[i], i) } else if v.pulling { pullButton } else if v.lines.indices.contains(v.line) { panel(v.lines[v.line]) }
+                else if !v.photo, !v.game { if v.ride { dashboard } else if v.bounce { tricks } else if let b = v.bed { VStack(spacing: 12) { about(b); if let h = v.hand { hand(h) } } } else if let h = v.hand { hand(h) } else if let p = v.near { VStack(spacing: 10) { BigButton(text: "High five!", icon: "hand.raised.fill", color: orange, size: 20) { m.visitStage?.send(.five(p)) }; BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) } }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 1 { Pill(icon: "👆", text: "Drag to walk") } }
+            }.padding(.horizontal, 16).padding(.vertical, 10).animation(.spring(duration: 0.3), value: v.near).animation(.spring(duration: 0.25), value: v.hand).animation(.spring(duration: 0.3), value: v.bed).animation(.spring(duration: 0.3), value: v.line).animation(.spring(duration: 0.4), value: v.intro)
             Color.white.ignoresSafeArea().opacity(v.flash ? 1 : 0).allowsHitTesting(false)
         }
+    }
+    /// Grandfather Sokol's list: what is still to pick
+    private func basket(_ l: [Garden.Fruit: Int]) -> some View {
+        HStack(spacing: 7) { ForEach(Garden.Fruit.allCases, id: \.self) { f in let k = l[f, default: 0], ok = k >= f.wanted
+            VStack(spacing: 1) { Text(f.icon).font(.system(size: 29)); if ok { Image(systemName: "checkmark").font(sym(16)).foregroundStyle(Color(0x2f7d3a)).frame(height: 21) } else { Text("\(k)/\(f.wanted)").font(rounded(17, .black)).foregroundStyle(ink).frame(height: 21) } }
+                .frame(width: 58, height: 64).background(RoundedRectangle(cornerRadius: 10).fill(ok ? Color(0xbfe0a0) : Color(0xfff1cf)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(goldGradient, lineWidth: 2.5))).scaleEffect(ok ? 0.94 : 1).accessibilityElement(children: .ignore).accessibilityLabel("\(f.many): \(k) of \(f.wanted)") } }
+            .animation(.spring(duration: 0.35, bounce: 0.5), value: l).transition(.move(edge: .top).combined(with: .opacity))
+    }
+    /// What grows in this bed: name, Albanian name, and something to know
+    private func about(_ b: VisitStage.Plot) -> some View {
+        let f: Garden.Fruit? = if case let .fruit(k) = b { k } else { nil }, l = m.visit.list, ok = f.map { (l?[$0] ?? 0) >= $0.wanted } ?? false
+        return HStack(alignment: .top, spacing: 13) {
+            Text(f?.icon ?? "🌱").font(.system(size: 52)).frame(width: 74, height: 78).background(RoundedRectangle(cornerRadius: 12).fill(Color(0xfff6dc)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(goldGradient, lineWidth: 3)))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(f?.many.capitalized ?? "Your own bed").font(rounded(25, .black)).foregroundStyle(orange); if let f { Text(f.albanian).font(rounded(19, .bold)).foregroundStyle(teal).environment(\.locale, Locale(identifier: "sq")) } }.lineLimit(1).minimumScaleFactor(0.7)
+                Text(f?.fact ?? Gurrakoc.ownBed).font(rounded(18, .semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+                if f != nil, l == nil, !m.visit.reward { Text("Take the basket to pick them 🧺").font(rounded(16, .heavy)).foregroundStyle(orange) } else if ok { Text("You have enough ✅").font(rounded(16, .heavy)).foregroundStyle(Color(0x2f7d3a)) }
+            }; Spacer(minLength: 0)
+        }.papyrus(15).frame(maxWidth: 480).id(b).transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+    private func hand(_ h: VisitStage.Hand) -> some View {
+        let (t, i): (String, String) = switch h { case .take: ("Take the basket", "basket.fill"); case .plant: ("Plant a tomato", "leaf.fill"); case .water: ("Give it water", "drop.fill"); case .drive: ("Drive the car", "car.fill"); case let .fetch(d): ("Throw the ball for \(d)", "tennisball.fill"); case let .pick(f): ("Pick the \(f.title)  \(f.icon)", "hand.raised.fill") }
+        return BigButton(text: t, icon: i, color: h == .plant ? Color(0x2f7d3a) : h == .water ? teal : orange, size: 25) { m.visitStage?.send(.hand) }.frame(maxWidth: 420).padding(.bottom, 14).transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+    /// In the car: horn, coins and laps, and out again
+    private var dashboard: some View {
+        HStack { RoundButton(icon: "speaker.wave.3.fill", label: "Horn", color: orange, size: 72) { m.visitStage?.send(.horn) }; Spacer()
+            HStack(spacing: 14) { HStack(spacing: 5) { Coin(size: 26); Text("\(m.visit.track[0])") }; Text("🏁 \(m.visit.track[1])") }.font(rounded(23, .black)).foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 11).papyrus(6); Spacer()
+            RoundButton(icon: "figure.walk", label: "Get out", color: teal, size: 72) { m.visitStage?.send(.park) } }.frame(maxWidth: 480).padding(.bottom, 8).transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+    /// On the trampoline: six tricks to choose from
+    private var tricks: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 3), spacing: 9) { ForEach(Noar.Trick.allCases, id: \.self) { k in
+            Button { Sound.shared.play("tap"); UIImpactFeedbackGenerator(style: .medium).impactOccurred(); m.visitStage?.send(.trick(k)) } label: { VStack(spacing: 2) { Text(k.icon).font(.system(size: 34)); Text(k.title).font(rounded(17, .black)).engraved().lineLimit(1).minimumScaleFactor(0.7) }.frame(maxWidth: .infinity).padding(.vertical, 9) }
+                .buttonStyle(Chunky(color: [.front, .twist, .superman].contains(k) ? orange : teal, radius: 14, depth: 5)).accessibilityLabel(k.title) } }.frame(maxWidth: 480).padding(.bottom, 6).transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+    private var prize: some View {
+        VStack(spacing: 10) {
+            Outlined(text: "Super gardener!", size: 38)
+            Photo(item: .hat(.prize)).frame(width: 190, height: 130).background(RadialGradient(colors: [Color(0xfff6dc), Color(0xffd36a).opacity(0)], center: .center, startRadius: 6, endRadius: 100))
+            Text("Babi John gives you a gardener's hat!").font(rounded(21, .bold)).foregroundStyle(ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) { Coin(size: 32); Text("+50").font(rounded(30, .black)).foregroundStyle(orange) }
+            BigButton(text: "Thank you, Babi!", icon: "heart.fill", color: teal, size: 22) { withAnimation(.spring) { m.visit.reward = false } }
+        }.papyrus(20).frame(maxWidth: 480).transition(.scale(scale: 0.6).combined(with: .opacity))
     }
     /// Name card of a player, or the banner of a team
     @ViewBuilder private func player(_ p: Gurrakoc.Intro, _ i: Int) -> some View {
@@ -87,7 +132,7 @@ struct VisitView: View {
     }
     private func panel(_ g: Line) -> some View {
         VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 9) { Face(who: g.who, size: 46); Text(g.who.name).font(rounded(21, .black)).foregroundStyle(orange).lineLimit(1).minimumScaleFactor(0.7); Spacer()
+            HStack(spacing: 9) { Face(who: g.who, size: 46); Text(m.visit.babi && g.who == .dad ? "Babi John" : g.who.name).font(rounded(21, .black)).foregroundStyle(orange).lineLimit(1).minimumScaleFactor(0.7); Spacer()
                 Button { m.readLine() } label: { Image(systemName: "speaker.wave.2.fill").font(sym(21)).foregroundStyle(teal).frame(width: 46, height: 40) }.accessibilityLabel("Read again") }
             Text(styled(g.text)).font(rounded(23, .semibold)).foregroundStyle(ink).lineSpacing(4).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
             if let s = g.motto { Text("“\(s)”").font(rounded(23, .black)).engraved().multilineTextAlignment(.center).minimumScaleFactor(0.7).frame(maxWidth: .infinity).padding(.vertical, 11).padding(.horizontal, 12).background(StoneFace(color: orange, radius: 10, depth: 4)).environment(\.locale, Locale(identifier: "sq")) }

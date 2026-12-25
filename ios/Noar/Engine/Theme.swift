@@ -36,6 +36,7 @@ final class Lighting {
     let theme: Theme
     unowned let scene: SCNScene
     private(set) var indoor: Float = -1
+    private var sky: Float = 0
     init(_ scene: SCNScene, _ t: Theme) {
         self.scene = scene; theme = t
         scene.background.contents = Mats.image(t.sky); scene.lightingEnvironment.contents = Mats.image(t.sky)
@@ -55,15 +56,16 @@ final class Lighting {
         scene.lightingEnvironment.intensity = t.env * (1 - c) + 0.45 * c
         ambient.light!.color = lerp(t.fog, lerp(t.inside, V3(1, 0.85, 0.7), 0.45), k).ui; ambient.light!.intensity = 90 * (1 - c) + 400 * c
         fill.light!.intensity = 34 * c
-        for l in torches { l.light!.intensity = 420 * c }
+        for l in torches { l.light!.intensity = 320 * c }
         scene.fogColor = lerp(t.fog, t.inside, k).ui
         scene.fogStartDistance = CGFloat(lerp(70, 16, k)); scene.fogEndDistance = CGFloat(lerp(400, 88, k)); scene.fogDensityExponent = 1.3
     }
-    func follow(_ p: V3, _ time: Float) {
-        let d = simd_normalize(lerp(theme.sunDir, V3(-0.25, 1, 0.45), indoor))
+    func follow(_ p: V3, _ time: Float, yaw: Float = 0) {
+        if yaw != sky { sky = yaw; let m = SCNMatrix4MakeTranslation(yaw / (2 * .pi), 0, 0); scene.background.contentsTransform = m; scene.background.wrapS = .repeat; scene.lightingEnvironment.contentsTransform = m; scene.lightingEnvironment.wrapS = .repeat }
+        let out = simd_quatf(angle: yaw, axis: V3(0, 1, 0)).act(theme.sunDir), d = simd_normalize(lerp(V3(out.x, out.y, max(out.z, 0.25)), V3(-0.25, 1, 0.45), indoor))
         sun.simdPosition = p + V3(0, 0, -7) + d * 40; sun.aim(p + V3(0, 0, -7))
         fill.simdPosition = p + V3(0, 2.6, 2.2)
-        for (i, l) in torches.enumerated() where indoor > 0.1 { l.light!.intensity = CGFloat(indoor) * CGFloat(230 + 40 * sin(time * 11 + Float(i) * 2) + 45 * sin(time * 17.3 + Float(i))) }
+        for (i, l) in torches.enumerated() where indoor > 0.1 { l.light!.intensity = CGFloat(indoor) * CGFloat(120 + 22 * sin(time * 11 + Float(i) * 2) + 24 * sin(time * 17.3 + Float(i))) }
     }
 }
 

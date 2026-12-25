@@ -113,7 +113,7 @@ func bag() -> Mesh {
     s.add(box(V3(0, 0.0, -0.195), V3(0.148, 0.0085, 0.0085), 0.006), 0xc4c4c4, k: 0.002, rough: dye) // flap over the pocket's zip
     s.add(cone(V3(-0.1, -0.012, -0.204), V3(-0.1, -0.04, -0.206), 0.0045, 0.0065), 0xf0b431, rough: 0.3, metal: 0.9)
     s.add({ p in let q = p - V3(0, 0.212, -0.06); return simd_length(SIMD2(simd_length(SIMD2(q.x / 1.5, q.y)) - 0.032, q.z)) - 0.009 }, 0xd2d2d2, k: 0.003, rough: dye) // handle
-    for x in [Float(-0.075), 0.075] { s.add(box(V3(x, 0.105, -0.162), V3(0.011, 0.075, 0.007), 0.003), 0xc8c8c8, k: 0.001, rough: dye); s.add(box(V3(x, 0.07, -0.169), V3(0.017, 0.013, 0.006), 0.003), 0x3c3c40, rough: 0.35) }
+    // the upper half stays smooth: his words are printed there
     for (x, w, c) in [(0.0835, 0.0405, 0x7d0c10), (-0.0115, 0.0405, 0xe8b92c), (-0.095, 0.029, 0xf2efe8)] as [(Float, Float, UInt32)] {
         func e(_ p: V3) -> Float { let q = simd_abs(SIMD2(p.x - x, p.y + 0.098)) - SIMD2(w, 0.029) + 0.005; return simd_length(simd_max(q, .zero)) + min(max(q.x, q.y), 0) - 0.005 }
         s.add({ p in max(e(p), abs(p.z - zf) - 0.0032) }, c, rough: 0.69)

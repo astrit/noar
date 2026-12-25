@@ -11,14 +11,17 @@ enum Gurrakoc {
         switch v {
         case .mum: [
             Line(.mum, "Here we are, Noar! This is the home of the Malsija family. Everybody is waiting for you."),
-            Line(.mum, "Walk around and say hello to each of them. And listen well. Grandparents tell the best stories!")]
+            Line(.mum, "Walk around and say hello to each of them. Grandfather Sokol is in the play garden, behind the house!")]
         case .lulja: [
             Line(.lulja, "Noar! You are here! It's me, your Aunt Lulja."),
             Line(.lulja, "I was born right here in Gurrakoc. The hay bales were our castle, and the sheep were our dragons!"),
             Line(.noar, "Dragons that say baa?"),
             Line(.lulja, "The very scariest kind! And now I live in Switzerland, just like you. Look, our flag!", flag: true)]
         case .sokol: [
-            Line(.sokol, "Come, Noar, stand by me. I am your Grandfather Sokol. This is the home of familja Malsija."),
+            Line(.sokol, "Come, Noar! I am your Grandfather Sokol. This is my garden. Every bed has its own plants, and you even have a bed of your own."),
+            Line(.noar, "Can I plant something too, Grandfather?"),
+            Line(.sokol, "Of course! Take the big basket, and pick everything on my list. Stop at every bed, and I will tell you what grows there! Our dogs Noizy and Tayna will go with you."),
+            Line(.sokol, "And listen, I will teach you something."),
             Line(.sokol, "Take one stick. Snap! It breaks. Now hold ten sticks together. Nobody can break them. That is a family."),
             Line(.sokol, "Remember our saying: together we are strong.", "Bashkimi bën fuqinë"),
             Line(.sokol, "A family is like a tree, too. The roots are here in Gurrakoc. The branches reach all the way to Switzerland!")]
@@ -69,6 +72,18 @@ enum Gurrakoc {
         default: []
         }
     }
+    static let ownBed = "This bed is yours, Noar. Put a tomato plant in the soil, then give it water, and watch it grow!"
+    /// Babi John sits next to him in the car
+    static let belts = "Seat belts on, boys! We only drive here, on our own road, and only together. Ready, Noar? Drag up to drive!"
+    /// Babi John comes into the garden when the basket is full
+    static let garden: [Line] = [
+        Line(.dad, "Noar! You found everything on Grandfather's list! Did you pick all of this by yourself?"),
+        Line(.noar, "Yes, Babi! I picked every one myself!"),
+        Line(.dad, "See how good it is to plant! You put a tiny seed in the soil of Gurrakoc, and nature gives you back a whole basket."),
+        Line(.dad, "Plants give us food and clean air, and the bees love their flowers. When we look after nature, nature looks after us.", "Kujdesu për natyrën"),
+        Line(.dad, "So every time we come home to Gurrakoc, let's plant something new together. Deal?"),
+        Line(.noar, "Deal, Babi!"),
+        Line(.dad, "You worked hard and you did it all yourself. I have something for you!")]
     /// Before the tug of war, and after it. Familja Malsija always wins. `flag` is the moment of the crown.
     static let ready: [Line] = [
         Line(.beni, "Nine against nine! Today familja Bibaj will win. We are very strong!"),
