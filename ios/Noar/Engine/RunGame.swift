@@ -64,7 +64,7 @@ final class RunGame {
             let fade = CAKeyframeAnimation(); fade.values = [1, 1, 0]; p.propertyControllers = [.opacity: SCNParticlePropertyController(animation: fade)]; return p
         }
         fx["coin"] = burst("p_spark", 5, 0.13, 0.32, 1.9, hex(0xd99a2a).ui); fx["power"] = burst("p_spark", 34, 0.2, 0.8, 4.5, hex(0x7fc0d8).ui)
-        fx["smash"] = burst("p_smoke", 16, 0.6, 0.6, 2.6, hex(0xc77a48).ui, g: -2, add: false); fx["land"] = burst("p_smoke", 9, 0.42, 0.5, 1.6, lerp(theme.fog, hex(0xe0b070), 0.6).ui, add: false); fx["bump"] = burst("p_spark", 14, 0.28, 0.5, 3.4, hex(0xd8b050).ui)
+        fx["smash"] = burst("p_smoke", 18, 0.34, 0.28, 2.2, hex(0xc77a48).ui, g: -2, add: false); fx["land"] = burst("p_smoke", 9, 0.36, 0.3, 1.6, lerp(theme.fog, hex(0xe0b070), 0.6).ui, add: false); fx["bump"] = burst("p_spark", 14, 0.28, 0.5, 3.4, hex(0xd8b050).ui)
     }
     private func play(_ n: String, _ p: V3) { scene.addParticleSystem(fx[n]!, transform: SCNMatrix4MakeTranslation(p.x, p.y, p.z)) }
     private func emitHUD() { if hud != lastHUD { lastHUD = hud; emit(.hud(hud)) } }

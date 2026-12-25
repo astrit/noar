@@ -126,7 +126,7 @@ enum Mats {
     static func image(_ n: String, _ ext: String = "jpg") -> UIImage? {
         lock.lock(); defer { lock.unlock() }
         if let i = images[n] { return i }
-        guard let u = Bundle.main.url(forResource: n, withExtension: ext), let i = UIImage(contentsOfFile: u.path) else { return nil }
+        guard let u = Bundle.main.url(forResource: n, withExtension: ext), let i = UIImage(contentsOfFile: u.path) else { Kit.missing.insert(n); print("MISSING picture", n); return nil }
         images[n] = i; return i
     }
 }
@@ -136,10 +136,12 @@ enum Kit {
     private static var cache: [String: SCNGeometry] = [:]
     private static let lock = NSRecursiveLock()
     static func file(_ name: String) -> Data? { Bundle.main.url(forResource: name, withExtension: "nmsh").flatMap { try? Data(contentsOf: $0) }.flatMap { try? ($0 as NSData).decompressed(using: .lzfse) as Data } }
+    /// Names that were asked for and have no file. The "sim" check fails when this is not empty.
+    static var missing: Set<String> = []
     static func geo(_ name: String) -> SCNGeometry {
         lock.lock(); defer { lock.unlock() }
         if let g = cache[name] { return g }
-        guard let d = file(name) else { assertionFailure("missing model \(name)"); return SCNGeometry() }
+        guard let d = file(name) else { missing.insert(name); print("MISSING model", name); return SCNGeometry() }
         var gammaLUT = [Float](repeating: 0, count: 256); for i in 0..<256 { gammaLUT[i] = pow(Float(i) / 255, 2.2) }
         let g: SCNGeometry = d.withUnsafeBytes { b in
             let vc = Int(b.loadUnaligned(fromByteOffset: 4, as: UInt32.self)), ic = Int(b.loadUnaligned(fromByteOffset: 8, as: UInt32.self))
