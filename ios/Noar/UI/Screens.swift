@@ -11,13 +11,29 @@ struct TitleView: View {
                 .accessibilityElement(children: .ignore).accessibilityLabel("Noar's Pyramid Adventures").accessibilityAddTraits(.isHeader)
                 .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { bob = true } }
             Spacer()
-            VStack(spacing: 15) {
+            VStack(spacing: 12) {
+                FamilyButton { m.startVisit() }
                 BigButton(text: "Story", icon: "book.fill", color: orange, size: 32, glyphs: "𓂀𓆣") { m.goMap(m.p.unlocked) }
-                HStack(spacing: 13) { BigButton(text: "Run", icon: "figure.run", color: teal, size: 23) { m.screen = .setup }; BigButton(text: "Build", icon: "pyramid.fill", color: lapis, size: 23) { m.openBuilder() } }
-                HStack(spacing: 13) { BigButton(text: "Family", icon: "house.fill", color: Color(0x2f7d3a), size: 17) { m.startVisit() }.accessibilityLabel("Family in Gurrakoc"); BigButton(text: "Rope", icon: "trophy.fill", color: Color(0x2f7d3a), size: 17) { m.startMatch() }.accessibilityLabel("Tug of war"); BigButton(text: "Tree", icon: "tree.fill", color: Color(0x2f7d3a), size: 17) { m.back = .title; m.screen = .tree }.accessibilityLabel("Family tree") }
-                HStack(spacing: 13) { BigButton(text: "My Scrolls", icon: "scroll.fill", color: clay, size: 18) { m.back = .title; m.screen = .book }; BigButton(text: "Style", icon: "tshirt.fill", color: plum, size: 18) { m.screen = .wardrobe } }
+                HStack(spacing: 12) { BigButton(text: "Run", icon: "figure.run", color: teal, size: 19) { m.screen = .setup }; BigButton(text: "Build", icon: "pyramid.fill", color: lapis, size: 19) { m.openBuilder() } }
+                HStack(spacing: 12) { BigButton(text: "Tug of war", icon: "trophy.fill", color: Color(0x2f7d3a), size: 16) { m.startMatch() }; BigButton(text: "Family tree", icon: "tree.fill", color: Color(0x2f7d3a), size: 16) { m.back = .title; m.screen = .tree } }
+                HStack(spacing: 12) { BigButton(text: "My Scrolls", icon: "scroll.fill", color: clay, size: 16) { m.back = .title; m.screen = .book }; BigButton(text: "Style", icon: "tshirt.fill", color: plum, size: 16) { m.screen = .wardrobe } }
             }.frame(maxWidth: 480)
         }.padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 16)
+    }
+}
+
+/// The first and biggest thing on the title screen: familja Malsija at home in Gurrakoc
+struct FamilyButton: View {
+    var act: () -> Void
+    private let faces: [Voice] = [.sokol, .marta, .dad, .noar, .mum, .kian]
+    var body: some View {
+        Button { Sound.shared.play("tap"); act() } label: {
+            VStack(spacing: 4) {
+                HStack(spacing: -7) { ForEach(faces, id: \.self) { v in Face(who: v, size: v == .noar ? 62 : 50).zIndex(v == .noar ? 1 : 0) } }
+                Text("Familja Malsija").font(rounded(43, .black)).lineLimit(1).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).engraved()
+                HStack(spacing: 7) { Image(systemName: "house.fill").font(sym(16)); Text("Visit the family in Gurrakoc").font(rounded(18, .heavy)).lineLimit(1).minimumScaleFactor(0.6) }.engraved()
+            }.padding(.vertical, 11).padding(.horizontal, 12).frame(maxWidth: .infinity)
+        }.buttonStyle(Chunky(color: Color(0x2f7d3a))).accessibilityElement(children: .ignore).accessibilityLabel("Familja Malsija. Visit the family in Gurrakoc").accessibilityAddTraits(.isButton)
     }
 }
 
