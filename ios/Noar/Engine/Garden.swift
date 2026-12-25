@@ -221,7 +221,8 @@ basket.add(kit.flattenedClone()); basket.simdPosition = Self.home; mark.isHidden
     /// It is in the basket now
     func drop(_ i: Int) {
         let c = crops[i], k = heaped, a = Float(k) * 2.4, r: Float = k < 7 ? 0.27 * sqrt(Float(k) / 6) : 0.14, n = c.fruit.clone(); got[c.kind, default: 0] += 1; heaped += 1
-        n.simdScale = V3(repeating: 0.62); n.simdEulerAngles = V3(0, a, 0); n.simdPosition = V3(cos(a) * r, k < 7 ? 0.22 : 0.4, sin(a) * r); basket.add(n); free(i, gone: true)
+        let vine = c.kind == .tomato // its tomatoes hang high and far apart: closer together, and down into the basket
+        n.simdScale = vine ? V3(0.5, 0.26, 0.5) : V3(repeating: 0.62); n.simdEulerAngles = V3(0, a, 0); n.simdPosition = V3(cos(a) * r * (vine ? 0.7 : 1), (k < 7 ? 0.22 : 0.4) + (vine ? 0.04 : 0), sin(a) * r * (vine ? 0.7 : 1)); basket.add(n); free(i, gone: true)
     }
     /// Back on its plant, or growing again
     func free(_ i: Int, gone: Bool) { crops[i].held = false; crops[i].fruit.simdPosition = crops[i].home; crops[i].fruit.simdEulerAngles = .zero; if gone { crops[i].grown = 0; crops[i].wait = 14; crops[i].fruit.isHidden = true } else { crops[i].fruit.simdScale = .one } }
