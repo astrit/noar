@@ -20,7 +20,7 @@ struct Look {
     var eyeS: Float = 1, vol: Float = 1, gap: Float = 1, eyes: Float = 1, ears: Float = 1, lines: Float = 1, ruddy: Float = 1, part: Float = -0.012, sweep: Float = 0, fore: Float = 0, browC: UInt32? = nil // size of the eyes, thickness of the hair, how far the lips are apart, how open the eyes are, how far the ears stick out, wrinkles, red cheeks, parting, hair across the forehead, height of the forehead
     var top = Top.tee, topC: UInt32 = 0x2b2f3a, trim: UInt32 = 0x1d2029, under: UInt32 = 0xf2efe6, pants: UInt32 = 0x35435c, shoe: UInt32 = 0xf0f0ee, sole: UInt32 = 0xffffff
     var sleeves = false, tattoo = false, glasses = false, earrings = false, watch = false
-    var loose: Float = 0, leg = Leg.slim, kicks = Kicks.plain, plaid = false, print = false // oversized tops, cut of the trousers, sneakers
+    var loose: Float = 0, leg = Leg.slim, kicks = Kicks.plain, plaid = false // oversized tops, cut of the trousers, sneakers
     var child: Bool { age < 13 }
 }
 
@@ -283,7 +283,7 @@ func personBody(_ l: Look, _ part: Part = .all, name: String? = nil) -> Mesh {
         s.add({ p in let x = abs(p.x), d = nb - p.y; return max(torso(p) - 0.0105 * S, d - 0.095 * T + abs(x - 0.044 * w) * 1.15, 0.006 + max(0, d - 0.045 * T) * 0.42 - x, p.y - nb + 0.012 * T, 0.02 - p.z) }, cc, k: 0.002, rough: rCloth)
         let low = l.top == .polo ? y(0.36) : hem
         if l.top != .vest && l.top != .cardigan { s.paint({ p in max(abs(abs(p.x) - 0.014 * S) - 0.0016, front(p), p.y - nb, low - p.y) }, mixHex(c0, 0x000000, 0.35), soft: 0.002) }
-        var yb = nb - 0.075 * T; while yb > low + 0.02 { var z: Float = 0.3; while torso(V3(0, yb, z)) > -0.001, z > 0 { z -= 0.002 }; s.add(ellipsoid(V3(0, yb, z + 0.004), V3(0.0062, 0.0062, 0.005)), 0xe9e2d2, rough: 0.35); yb -= 0.078 * T }
+        var yb = nb - 0.075 * T; while yb > low + 0.02 { var z: Float = 0.3; while torso(V3(0, yb, z)) > -0.001, z > 0 { z -= 0.002 }; if part != .top || abs(yb - 0.797) > 0.047 { s.add(ellipsoid(V3(0, yb, z + 0.004), V3(0.0062, 0.0062, 0.005)), 0xe9e2d2, rough: 0.35) }; yb -= 0.078 * T }
     case .hoodie:
         s.add(torus(V3(0, nb - 0.012 * T, -0.02 * S), 0.074 * w, 0.021 * S, rot(20, V3(1, 0, 0))), l.topC, k: 0.016, rough: rCloth)
         s.add(ellipsoid(V3(0, nb - 0.045 * T, -0.105 * w), V3(0.088 * w, 0.075 * T, 0.036 * w)), l.topC, k: 0.03, rough: rCloth)
@@ -298,10 +298,9 @@ func personBody(_ l: Look, _ part: Part = .all, name: String? = nil) -> Mesh {
     }
     if l.top == .hoodie || part == .top, l.name == "noar" || l.name == "kian" { // Noar's golden pyramid
         let ez: Float = { var z: Float = 0.3; while torso(V3(0, y(0.36), z)) > 0, z > 0 { z -= 0.001 }; return z }()
-        if l.top == .hoodie { s.add({ p in let q = p - V3(0, y(0.36), ez); return max(simd_length(SIMD2(q.x, q.y)) - 0.03, abs(q.z) - 0.0085) }, 0xf2b531, rough: 0.28, metal: 0.9)
+        if l.top == .hoodie, part != .top { s.add({ p in let q = p - V3(0, y(0.36), ez); return max(simd_length(SIMD2(q.x, q.y)) - 0.03, abs(q.z) - 0.0085) }, 0xf2b531, rough: 0.28, metal: 0.9)
         s.paint({ p in let q = p - V3(0, y(0.36) - 0.004, ez); return max(abs(q.x) * 1.35 + q.y * 0.9 - 0.0165, -q.y - 0.01, -q.z) }, 0x9a5b08, soft: 0.002) }
-        if l.print { s.paint({ p in let q = p - V3(0, y(0.33), 0), e = max(abs(q.x) * 1.25 + q.y * 0.8 - 0.05, -q.y - 0.035), row = abs(q.y / 0.017 - (q.y / 0.017).rounded()) * 0.017 - 0.0016; return max(min(abs(e) - 0.0034, max(e, row)), -p.z) }, 0xf0b431, soft: 0.002, rough: 0.4, metal: 0.25) }
-        s.add(both({ p in let t = abs(abs(p.x) - 0.088 * w - 0.02 * w * smooth(y(0.25), y(0.55), p.y)) - 0.0165 * S; return max(torso(p) - 0.0085 * S, t, y(0.12) - p.y) }), part == .top ? 0xf4f4f4 : l.name == "kian" ? 0x1d58c9 : 0xb91c1f, k: 0.002, rough: part == .top ? 0.75 : 0.8)
+        s.add(both({ p in let t = abs(abs(p.x) - (part == .top ? 0.102 : 0.088) * w - 0.02 * w * smooth(y(0.25), y(0.55), p.y)) - 0.0165 * S; return max(torso(p) - 0.0085 * S, t, y(0.12) - p.y) }), part == .top ? 0xf4f4f4 : l.name == "kian" ? 0x1d58c9 : 0xb91c1f, k: 0.002, rough: part == .top ? 0.75 : 0.8)
     }
     // bare arms and neck
     let ag: Float = l.woman ? 0.86 : 1.02

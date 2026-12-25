@@ -9,7 +9,7 @@ func wardrobe(_ out: String) {
     var l = everyone[0]; l.topC = cloth; l.trim = 0xd6d6d6; l.pants = cloth; l.shoe = cloth; l.sole = cloth
     lodScale = 0.9
     var h = l; h.top = .hoodie; h.loose = 0.008; personBody(h, .top, name: "fit_hoodie").write(out)
-    var t = l; t.top = .tee; t.sleeves = false; t.loose = 0.01; t.print = true; personBody(t, .top, name: "fit_tee").write(out)
+    var t = l; t.top = .tee; t.sleeves = false; t.loose = 0.01; personBody(t, .top, name: "fit_tee").write(out)
     var f = l; f.top = .shirt; f.loose = 0.008; f.plaid = true; personBody(f, .top, name: "fit_shirt").write(out)
     for (n, k) in [("wide", Leg.wide), ("cargo", .cargo), ("shorts", .shorts)] { var p = l; p.leg = k; personBody(p, .pants, name: "fit_" + n).write(out) }
     lodScale = 1; for (n, k) in [("runner", Kicks.runner), ("high", .high)] { var p = l; p.kicks = k; personBody(p, .shoes, name: "fit_" + n).write(out) }

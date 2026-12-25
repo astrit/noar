@@ -8,6 +8,8 @@ struct Progress: Codable {
     var narration = true, music = true, effects = true, pace = 1
     var fit: Fit? // from the wardrobe; optional so that older saves still open
     var outfit: Fit { get { fit ?? Fit() } set { fit = newValue } }
+    var words: String? // written on his shirt; NOAR until he changes it
+    var writing: String { let w = (words ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return w.isEmpty ? "NOAR" : w }
     static let paces: [Float] = [0.82, 1, 1.2]
     static func load() -> Progress {
         var p = (UserDefaults.standard.data(forKey: "progress").flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }) ?? Progress()
@@ -51,7 +53,7 @@ final class AppModel: ObservableObject {
     var back: Screen = .title
 
     init() { applySettings() }
-    private func applySettings() { Noar.fit = p.outfit; narrator.enabled = p.narration; let s = Sound.shared; if s.musicOn != p.music { s.musicOn = p.music }; s.fxOn = p.effects }
+    private func applySettings() { Noar.fit = p.outfit; Logo.write(p.writing); narrator.enabled = p.narration; let s = Sound.shared; if s.musicOn != p.music { s.musicOn = p.music }; s.fxOn = p.effects }
 
     // MARK: stages
     /// Cover the screen, build a 3D stage in the background, then reveal it

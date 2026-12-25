@@ -52,16 +52,18 @@ extension Mats {
             return m
         }
     }
-    static func fit(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye) -> SCNMaterial { person("noar", b, body: true, dyes: (main, second)) }
+    static func fit(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, logo: Bool = false) -> SCNMaterial { person("noar", b, body: true, dyes: (main, second), logo: logo) }
     /// For pictures: only the clothes, without the arms or legs inside them
-    static func empty(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, socks: Bool) -> SCNMaterial {
-        named("empty \(main) \(second) \(socks)") { let m = fit(b, main, second).copy() as! SCNMaterial; m.isDoubleSided = true; var s = m.shaderModifiers!
+    static func empty(_ b: Bones, _ main: Fit.Dye, _ second: Fit.Dye, socks: Bool, text: String? = nil) -> SCNMaterial {
+        let make: () -> SCNMaterial = { let m = fit(b, main, second, logo: text != nil).copy() as! SCNMaterial; m.isDoubleSided = true; var s = m.shaderModifiers!
             s[.surface] = s[.surface]!.replacingOccurrences(of: "float r0 = in.rm.x;", with: "float r0 = in.rm.x; if (r0 > 0.45 && r0 < \(socks ? 0.76 : 0.58)) { discard_fragment(); }"); m.shaderModifiers = s
-            for (k, c) in [("dye", main), ("dye2", second)] { let v = hex(c.hex); m.setValue(NSValue(scnVector4: SCNVector4(pow(v.x, 2.2), pow(v.y, 2.2), pow(v.z, 2.2), 1)), forKey: k) }; return m }
+            for (k, c) in [("dye", main), ("dye2", second)] { let v = hex(c.hex); m.setValue(NSValue(scnVector4: SCNVector4(pow(v.x, 2.2), pow(v.y, 2.2), pow(v.z, 2.2), 1)), forKey: k) }
+            if let text { m.setValue(Logo.picture(text, on: main), forKey: "logo"); m.setValue(NSValue(scnVector4: SCNVector4Zero), forKey: "bend") }; return m }
+        return text == nil ? named("empty \(main) \(second) \(socks)", make) : make() // written ones change all the time, so they are not kept
     }
-    static func person(_ who: String, _ b: Bones, body: Bool, dyes: (Fit.Dye, Fit.Dye)? = nil) -> SCNMaterial {
+    static func person(_ who: String, _ b: Bones, body: Bool, dyes: (Fit.Dye, Fit.Dye)? = nil, logo: Bool = false) -> SCNMaterial {
         let ink = b.tattoo && body
-        return named("person \(dyes.map { "fit \($0.0) \($0.1)" } ?? (ink ? who : body ? "body" : "head"))") {
+        return named("person \(dyes.map { "fit \($0.0) \($0.1)\(logo ? " logo" : "")" } ?? (ink ? who : body ? "body" : "head"))") {
             let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = UIColor.white
             let tattoo = ink ? """
             float3 q0 = float3(abs(in.bp.x), in.bp.y, in.bp.z) - arm.xyz; float3 ad = float3(\(b.arm.x), \(b.arm.y), 0.0);
@@ -74,7 +76,7 @@ extension Mats {
             """ : ""
             m.shaderModifiers = [
                 .geometry: bendArgs + "#pragma varyings\nfloat2 rm;\nfloat3 bp;\n#pragma body\nout.rm = _geometry.texcoords[0]; out.bp = float3(_geometry.texcoords[1], _geometry.texcoords[2].x);\n" + bendBody,
-                .surface: (ink ? "#pragma arguments\nfloat4 arm;\ntexture2d<float> ink;\n" : dyes != nil ? "#pragma arguments\nfloat4 dye;\nfloat4 dye2;\n" : "") + """
+                .surface: (ink ? "#pragma arguments\nfloat4 arm;\ntexture2d<float> ink;\n" : dyes != nil ? "#pragma arguments\nfloat4 dye;\nfloat4 dye2;\n" + (logo ? "texture2d<float> logo;\n" : "") : "") + """
                 #pragma declaration
                 float ph(float3 p) { return fract(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
                 float pn(float3 p) { float3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -86,6 +88,7 @@ extension Mats {
                 float r0 = in.rm.x; float skinK = 1.0 - smoothstep(0.02, 0.06, abs(r0 - 0.5)), hairK = 1.0 - smoothstep(0.03, 0.07, abs(r0 - 0.62)), clothK = smoothstep(0.8, 0.87, r0);
                 float rough = r0, bump = 0.0; float px = length(fwidth(in.bp));
                 \(dyes == nil ? "" : "float k1 = smoothstep(0.79, 0.86, r0), kd = smoothstep(0.705, 0.725, r0); _surface.diffuse.rgb *= mix(float3(1.0), mix(dye2.rgb, dye.rgb, k1), kd); rough = mix(rough, 0.42, kd * (1.0 - k1));")
+                \(logo ? Logo.shader : "")
                 if (hairK > 0.01) {
                     float a = atan2(in.bp.x, in.bp.z + 0.045), d = length(in.bp - float3(0.0, 0.236, -0.045));
                     float s1 = pn(float3(sin(a) * 34.0, cos(a) * 34.0, d * 16.0)), s2 = pn(float3(sin(a) * 95.0, cos(a) * 95.0, d * 22.0)), f2 = 1.0 - smoothstep(0.0006, 0.002, px);
@@ -107,6 +110,7 @@ extension Mats {
                 """]
             if let d = dyes { for (k, c) in [("dye", d.0), ("dye2", d.1)] { let v = hex(c.hex); m.setValue(NSValue(scnVector4: SCNVector4(pow(v.x, 2.2), pow(v.y, 2.2), pow(v.z, 2.2), 1)), forKey: k) } }
             if ink { m.setValue(NSValue(scnVector4: SCNVector4(b.sx, b.sy, -0.012 * b.s, b.upper + b.fore)), forKey: "arm"); let t = SCNMaterialProperty(contents: image("tattoo_\(who)", "png") as Any); t.mipFilter = .linear; m.setValue(t, forKey: "ink") }
+            if logo, let d = dyes { Logo.register(m, on: d.0) }
             return m
         }
     }
@@ -183,7 +187,7 @@ final class Noar {
             return l
         }
         let up = V3(0, 0.25 * b.t, 0)
-        let parts: [(Skins.Skin, SCNMaterial)] = who == .noar ? [("fit_" + fit.top.rawValue, Mats.fit(b, fit.topC, fit.bag.dye)), ("fit_" + fit.pants.rawValue, Mats.fit(b, fit.pantsC, fit.pantsC)), ("fit_" + fit.shoes.rawValue, Mats.fit(b, fit.shoesC, fit.soleC))].map { (Skins.load($0.0, $0.1, weigh), $0.1) } : [Mats.person(n, b, body: true)].map { (Skins.load(n + "_body", $0, weigh), $0) }
+        let parts: [(Skins.Skin, SCNMaterial)] = who == .noar ? [("fit_" + fit.top.rawValue, Mats.fit(b, fit.topC, fit.bag.dye, logo: true)), ("fit_" + fit.pants.rawValue, Mats.fit(b, fit.pantsC, fit.pantsC)), ("fit_" + fit.shoes.rawValue, Mats.fit(b, fit.shoesC, fit.soleC))].map { (Skins.load($0.0, $0.1, weigh), $0.1) } : [Mats.person(n, b, body: true)].map { (Skins.load(n + "_body", $0, weigh), $0) }
         bodyMesh = SCNNode(); for (bs, mat) in parts { let piece = Skins.node(bs, [body, chest, head, armL, foreL, armR, foreR, legL, shinL, legR, shinR], [Self.bind(V3(0, b.hip, 0)), Self.bind(V3(0, b.hip, 0) + up), Self.bind(V3(0, b.neck, -0.012)), Self.bind(sh, A), Self.bind(el, A), Self.bind(sh * mir, -A), Self.bind(el * mir, -A), Self.bind(hj), Self.bind(kn), Self.bind(hj * mir), Self.bind(kn * mir)]); piece.geometry!.materials = [mat]; bodyMesh.addChildNode(piece) }
         rig.addChildNode(bodyMesh)
         let mouth = 0.124 - 0.0615 * b.low

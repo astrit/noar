@@ -56,6 +56,7 @@ enum Debug {
     static var pick: Voice? { args.string(forKey: "pick").flatMap(Voice.init) }
     static var turn: Float? { args.object(forKey: "turn") == nil ? nil : args.float(forKey: "turn") }
     static var tab: String? { args.string(forKey: "tab") }
+    static var writing: Bool { args.bool(forKey: "writing") }
     static var auto: Bool { args.bool(forKey: "auto") }
     private static var acc = 0.0, n = 0, worst = 0.0
     static func frame(_ dt: Double) { acc += dt; n += 1; worst = max(worst, dt); if acc > 2 { if on { print(String(format: "FPS %.0f worst %.0fms", Double(n) / acc, worst * 1000)) }; acc = 0; n = 0; worst = 0 } }
@@ -68,6 +69,7 @@ enum Debug {
         if args.bool(forKey: "fresh") { m.p = Progress() }
         if args.bool(forKey: "rich") { m.p.coins = 950; m.p.unlocked = 7; m.p.stars = [3, 2, 3, 1, 0, 0, 0]; m.p.scrolls = [[0, 1, 2], [0, 2], [0, 1, 2], [1], [], [], []]; m.p.hats = [.none, .explorer, .pharaoh]; m.p.taught = true }
         if let f = args.string(forKey: "fit").flatMap({ n in Fit.looks.first { $0.0 == n } }) { m.p.outfit = f.1 }
+        if let t = args.string(forKey: "write") { m.p.words = t }
         if let h = args.string(forKey: "hat").flatMap(Hat.init) { m.p.hat = h }
         let c = args.integer(forKey: "chapter"); m.chapter = c
         switch args.string(forKey: "screen")! {
@@ -93,7 +95,7 @@ enum Debug {
             if auto { var seen = ""; Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in let v = m.visit, s = "met \(v.met.count) metres \(v.metres.map { $0 / 50 * 50 } ?? -1) flowers \(v.flowers) won \(v.won) photo \(v.photo) done \(v.done) \(m.screen) stop \(m.chapter)"; if s != seen { seen = s; print("VISIT", s) }; if v.card, !m.veil { m.afterMatch() }; if v.done, m.screen == .visit { m.leaveVisit() } } }
         case "clothes": // changes everything, all the time
             m.goTitle(); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.screen = .wardrobe; var n = 0
-                Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { t in n += 1
+                Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { t in n += 1; m.p.words = n % 7 == 0 ? nil : ["KIAN", "I love Kosovo", "7", "⚽️🐫", "Dajë Beni"].randomElement()! + "\(n)"
                     m.wear { f in f.top = .allCases.randomElement()!; f.topC = .allCases.randomElement()!; f.pants = .allCases.randomElement()!; f.pantsC = .allCases.randomElement()!; f.shoes = .allCases.randomElement()!; f.shoesC = .allCases.randomElement()!; f.soleC = .allCases.randomElement()!; f.cap = .allCases.randomElement()!; f.glasses = .allCases.randomElement()!; f.bag = .allCases.randomElement()! }
                     if n == 200 { t.invalidate(); let f = m.p.outfit; print("CLOTHES OK", n, "saved", Progress.load().outfit == f); exit(0) } } }
         case "map": m.goMap(c)
@@ -105,7 +107,7 @@ enum Debug {
         case let s: m.goTitle(); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.screen = ["book": .book, "wardrobe": .wardrobe, "grownups": .grownups, "tree": .tree, "results": .results, "quiz": .quiz][s] ?? .title; if s == "results" { m.chapter = 5; m.p.finale = true; m.result = .init(stars: 3, coins: 214, total: 260, scrolls: 3, listens: 5) } }
         }
         if let dir = args.string(forKey: "shotdir"), let times = args.string(forKey: "shots") {
-            for t in times.split(separator: ",").compactMap({ Double($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { capture(m, "\(dir)/\(args.string(forKey: "name") ?? "s")_\(Int(t)).jpg") } }
+            for t in times.split(separator: ",").compactMap({ Double($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { capture(m, "\(dir)/\(args.string(forKey: "name") ?? "s")_\(t == t.rounded() ? "\(Int(t))" : "\(t)").jpg") } }
             DispatchQueue.main.asyncAfter(deadline: .now() + (times.split(separator: ",").compactMap { Double($0) }.max() ?? 5) + 1.5) { exit(0) }
         }
     }
@@ -118,7 +120,7 @@ enum Debug {
         try? out.jpegData(compressionQuality: 0.88)?.write(to: URL(fileURLWithPath: path)); print("shot", path)
     }
     #else
-    static let on = false, auto = false, pick: Voice? = nil, tab: String? = nil, turn: Float? = nil
+    static let on = false, auto = false, writing = false, pick: Voice? = nil, tab: String? = nil, turn: Float? = nil
     static func frame(_ dt: Double) {}
     static func start(_ m: AppModel) { m.goTitle() }
     #endif

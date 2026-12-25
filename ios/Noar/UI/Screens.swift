@@ -199,23 +199,39 @@ struct WardrobeView: View {
     @EnvironmentObject var m: AppModel
     @State private var tab = Tab(rawValue: Debug.tab ?? "") ?? .looks
     @State private var last: CGFloat = 0
+    @State private var writing = Debug.writing
+    @FocusState private var typing: Bool
     private var stage: StoryStage? { m.renderer.stage as? StoryStage }
     var body: some View {
         VStack(spacing: 0) {
             HStack { RoundButton(icon: "chevron.left", label: "Back", color: orange, size: 54) { m.narrator.stop(); m.screen = .title }; Spacer(); if tab == .hats { HStack(spacing: 7) { Coin(size: 28); Text("\(m.p.coins)").font(rounded(22, .heavy)).foregroundStyle(.white) }.cartouche() } }
             Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 2).onChanged { g in stage?.turn(Float(g.translation.width - last) * 0.013); last = g.translation.width }.onEnded { _ in last = 0 }).accessibilityLabel("Drag to turn Noar round")
-            VStack(spacing: 10) {
+                .overlay(alignment: .bottom) { if tab == .tops, !writing { Button { Sound.shared.play("tap"); look(); writing = true } label: { HStack(spacing: 9) { Image(systemName: "pencil").font(sym(21)); Text(m.p.writing).font(rounded(23, .heavy)).lineLimit(1).minimumScaleFactor(0.6) }.engraved().padding(.horizontal, 20).frame(minWidth: 150, minHeight: 50) }.buttonStyle(Chunky(color: orange, radius: 13, depth: 6)).frame(maxWidth: 300).accessibilityLabel("Write on the shirt. It says \(m.p.writing)").padding(.bottom, 14) } }
+            if writing { writer } else { VStack(spacing: 10) {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 4), spacing: 11) { ForEach(Tab.allCases, id: \.self) { t in Button { tab = t; Sound.shared.play("tap"); look() } label: { Text(t.rawValue).font(rounded(17, .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 40) }.buttonStyle(Chunky(color: tab == t ? plum : clay, radius: 11, depth: 5)).accessibilityAddTraits(tab == t ? .isSelected : []) } }
                 choices.frame(height: 194)
-            }.papyrus(14).frame(maxWidth: 680)
+            }.papyrus(14).frame(maxWidth: 680) }
         }.padding(14).onAppear { stage?.title = false; stage?.speaker = .narrator; stage?.face(0); stage?.shot = .dress; look(); DispatchQueue.global(qos: .utility).async { Noar.stock() } }
             .onDisappear { if m.screen == .title { stage?.title = true; stage?.shot = .wide } }
     }
+    /// Write anything on the shirt. An empty one says NOAR again.
+    private var writer: some View {
+        VStack(spacing: 12) {
+            TextField("", text: Binding(get: { m.p.words ?? "" }, set: { m.p.words = $0.isEmpty ? nil : String($0.prefix(Logo.most)) }), prompt: Text("NOAR").foregroundStyle(Color(0x4a2c12).opacity(0.35)))
+                .font(rounded(30, .heavy)).foregroundStyle(Color(0x4a2c12)).multilineTextAlignment(.center).textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.characters).submitLabel(.done)
+                .focused($typing).onSubmit(finish).padding(.horizontal, 12).frame(height: 56).tile(true).accessibilityLabel("Words on the shirt")
+            HStack(spacing: 12) {
+                Button { m.p.words = nil; Sound.shared.play("tap") } label: { Text("NOAR").font(rounded(21, .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46) }.buttonStyle(Chunky(color: clay, radius: 12, depth: 5)).accessibilityLabel("Write NOAR again")
+                Button(action: finish) { HStack { Image(systemName: "checkmark").font(sym(19)); Text("Done").font(rounded(21, .heavy)) }.foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 46) }.buttonStyle(Chunky(color: teal, radius: 12, depth: 5))
+            }
+        }.papyrus(14).frame(maxWidth: 680).onAppear { typing = true }
+    }
+    private func finish() { typing = false; writing = false; Sound.shared.play("power") }
     private func look() { stage?.focus(tab.focus); stage?.face(Debug.turn ?? (tab == .bag ? 2.5 : tab == .shoes ? 0.6 : 0)) }
     @ViewBuilder private var choices: some View { let f = m.p.outfit
         switch tab {
-        case .looks: strip { ForEach(Array(Fit.looks.enumerated()), id: \.offset) { k, l in card(l.0, .look(k), f == l.1 && m.p.hat == .none, width: 104, height: 170) { m.wear { $0 = l.1 }; if k == 0 { m.narrator.say("Black on black. So cool!", .noar) } } } }
-        case .tops: pick(Fit.Top.allCases, f.top, \.title, { .top($0, f.topC, f.bag) }, { v in m.wear { $0.top = v } }) { colours(f.topC) { c in m.wear { $0.topC = c } } }
+        case .looks: strip { ForEach(Array(Fit.looks.enumerated()), id: \.offset) { k, l in card(l.0, .look(k, m.p.writing), f == l.1 && m.p.hat == .none, width: 104, height: 170) { m.wear { $0 = l.1 }; if k == 0 { m.narrator.say("Black on black. So cool!", .noar) } } } }
+        case .tops: pick(Fit.Top.allCases, f.top, \.title, { .top($0, f.topC, m.p.writing) }, { v in m.wear { $0.top = v } }) { colours(f.topC) { c in m.wear { $0.topC = c } } }
         case .pants: pick(Fit.Pants.allCases, f.pants, \.title, { .pants($0, f.pantsC) }, { v in m.wear { $0.pants = v } }) { colours(f.pantsC) { c in m.wear { $0.pantsC = c } } }
         case .shoes: pick(Fit.Shoes.allCases, f.shoes, \.title, { .shoes($0, f.shoesC, f.soleC) }, { v in m.wear { $0.shoes = v } }, height: 96) { VStack(spacing: 0) { colours(f.shoesC, "Shoe", 32) { c in m.wear { $0.shoesC = c } }; colours(f.soleC, "Sole", 32) { c in m.wear { $0.soleC = c } } } }
         case .caps: pick(Fit.Cap.allCases, m.p.hat == .none ? f.cap : nil, \.title, { $0 == .none ? nil : .cap($0, f.capC) }, { v in m.wear { $0.cap = v } }) { colours(f.capC) { c in m.wear { $0.capC = c } }.opacity(f.cap == .none ? 0.4 : 1).disabled(f.cap == .none) }

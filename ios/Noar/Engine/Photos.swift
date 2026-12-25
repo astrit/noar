@@ -4,7 +4,7 @@ import SwiftUI
 /// Takes small pictures of clothes and whole outfits for the wardrobe's cards
 enum Photos {
     enum Item: Hashable {
-        case top(Fit.Top, Fit.Dye, Fit.Bag), pants(Fit.Pants, Fit.Dye), shoes(Fit.Shoes, Fit.Dye, Fit.Dye), cap(Fit.Cap, Fit.Dye), glasses(Fit.Glasses, Fit.Dye), bag(Fit.Bag), hat(Hat), look(Int)
+        case top(Fit.Top, Fit.Dye, String), pants(Fit.Pants, Fit.Dye), shoes(Fit.Shoes, Fit.Dye, Fit.Dye), cap(Fit.Cap, Fit.Dye), glasses(Fit.Glasses, Fit.Dye), bag(Fit.Bag), hat(Hat), look(Int, String)
     }
     private static let queue = DispatchQueue(label: "photos", qos: .userInitiated), lock = NSLock()
     private static var done: [Item: UIImage] = [:]
@@ -12,7 +12,7 @@ enum Photos {
     static func ready(_ i: Item) -> UIImage? { lock.withLock { done[i] } }
     static func take(_ i: Item) async -> UIImage? {
         if let p = ready(i) { return p }
-        return await withCheckedContinuation { c in queue.async { let p = ready(i) ?? autoreleasepool { shoot(i) }; if let p { lock.withLock { if done.count > 160 { done.removeAll() }; done[i] = p } }; c.resume(returning: p) } }
+        return await withCheckedContinuation { c in queue.async { let p = ready(i) ?? autoreleasepool { shoot(i) }; var keep = true; if case let .look(_, t) = i { keep = t == Logo.text }; if let p, keep { lock.withLock { if done.count > 160 { done.removeAll() }; done[i] = p } }; c.resume(returning: p) } }
     }
     /// Cut away the empty edges so that every picture fills its card
     private static func trim(_ i: UIImage) -> UIImage {
@@ -26,14 +26,14 @@ enum Photos {
         let b = Bones.all["noar"]!, n: SCNNode; var turn = V3(0.1, 0, 0), size = CGSize(width: 420, height: 420), box: (V3, V3)?
         func piece(_ name: String, _ a: Fit.Dye, _ c: Fit.Dye) -> SCNNode { Skins.plain("fit_" + name, Mats.fit(b, a, c)) }
         switch i {
-        case let .top(t, c, bag): n = Skins.plain("fit_" + t.rawValue, Mats.empty(b, c, c, socks: false)); _ = bag; turn = V3(0.06, 0, 0)
+        case let .top(t, c, text): n = Skins.plain("fit_" + t.rawValue, Mats.empty(b, c, c, socks: false, text: text)); turn = V3(0.06, 0, 0)
         case let .pants(p, c): n = Skins.plain("fit_" + p.rawValue, Mats.empty(b, c, c, socks: true)); turn = V3(0.06, 0.45, 0)
         case let .shoes(s, c, d): n = piece(s.rawValue, c, d); turn = V3(0.5, 0.95, 0)
         case let .cap(k, c): n = piece(k.rawValue, c, c); turn = k == .capback ? V3(0.2, 2.5, 0) : V3(0.2, 0.6, 0)
         case let .glasses(g, c): n = piece(g.rawValue, c, c); turn = V3(0.16, 0.5, 0)
         case let .bag(c): n = Noar.bag(c.dye, b); turn = V3(0.1, .pi - 0.3, 0)
         case let .hat(h): n = Kit.node(h.model ?? "hat_explorer", shadow: false); turn = V3(0.12, 0.45, 0)
-        case let .look(k): let who = Noar(); who.change(Fit.looks[k].1, .none); who.update(0.016, 0.4); n = who.root; turn = V3(0, 0.3, 0); size = CGSize(width: 260, height: 420); box = (V3(-0.42, 0, -0.3), V3(0.42, 1.68, 0.3))
+        case let .look(k, _): let who = Noar(); who.change(Fit.looks[k].1, .none); who.update(0.016, 0.4); n = who.root; turn = V3(0, 0.3, 0); size = CGSize(width: 260, height: 420); box = (V3(-0.42, 0, -0.3), V3(0.42, 1.68, 0.3))
         }
         // turn it, and frame it exactly
         let tilt = SCNNode(), spin = SCNNode(), sc = SCNScene(); sc.rootNode.addChildNode(tilt); tilt.addChildNode(spin); spin.addChildNode(n); tilt.simdEulerAngles.x = turn.x; spin.simdEulerAngles.y = turn.y
