@@ -135,10 +135,11 @@ enum Mats {
 enum Kit {
     private static var cache: [String: SCNGeometry] = [:]
     private static let lock = NSRecursiveLock()
+    static func file(_ name: String) -> Data? { Bundle.main.url(forResource: name, withExtension: "nmsh").flatMap { try? Data(contentsOf: $0) }.flatMap { try? ($0 as NSData).decompressed(using: .lzfse) as Data } }
     static func geo(_ name: String) -> SCNGeometry {
         lock.lock(); defer { lock.unlock() }
         if let g = cache[name] { return g }
-        guard let u = Bundle.main.url(forResource: name, withExtension: "nmsh"), let d = try? Data(contentsOf: u) else { assertionFailure("missing model \(name)"); return SCNGeometry() }
+        guard let d = file(name) else { assertionFailure("missing model \(name)"); return SCNGeometry() }
         var gammaLUT = [Float](repeating: 0, count: 256); for i in 0..<256 { gammaLUT[i] = pow(Float(i) / 255, 2.2) }
         let g: SCNGeometry = d.withUnsafeBytes { b in
             let vc = Int(b.loadUnaligned(fromByteOffset: 4, as: UInt32.self)), ic = Int(b.loadUnaligned(fromByteOffset: 8, as: UInt32.self))

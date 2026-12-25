@@ -35,7 +35,7 @@ enum Village {
     }
     static func flag(_ f: String, _ p: V3) -> SCNNode {
         let n = SCNNode(); n.simdPosition = p; let b = Build(); b.box(Mats.solid(hex(0xe8e4dc), rough: 0.4), V3(-0.05, 0, -0.05), V3(0.05, 4.4, 0.05), skip: "", ao: 1); n.add(b.node(shadow: true))
-        let g = SCNPlane(width: f == "flag_ch" ? 1.15 : 1.6, height: 1.15); g.widthSegmentCount = 12
+        let g = SCNPlane(width: f == "flag_ch" ? 1.15 : f == "flag_se" ? 1.84 : 1.6, height: 1.15); g.widthSegmentCount = 12
         g.materials = [Mats.named("wave " + f) { let m = SCNMaterial(); m.lightingModel = .physicallyBased; m.diffuse.contents = Mats.image(f, "png"); m.isDoubleSided = true; m.roughness.contents = 0.8; return m }]
         let k = SCNNode(geometry: g); k.simdPosition = V3(Float(g.width) / 2 + 0.05, 3.75, 0); n.add(k); return n
     }
@@ -54,9 +54,9 @@ enum Village {
     /// Garden, house, flags and trees around the origin; the house stands behind it
     static func home(_ parent: SCNNode, _ at: V3, _ ground: (Float, Float) -> Float) {
         func put(_ n: SCNNode, _ x: Float, _ z: Float, _ dy: Float = 0) { n.simdPosition = V3(x + at.x, ground(x + at.x, z + at.z) + dy, z + at.z); parent.add(n) }
-        put(house(0), 0.4, -10.5, 0.1)
+        put(Malsija.house(garage: false), 0.4, -10.5, 0.1)
         for (i, (x, z)) in [(-14, -20), (13, -24), (-22, -34), (24, -38), (5, -44)].enumerated() { let q = house(i + 1); q.simdEulerAngles.y = Float(i % 3 - 1) * 0.35; put(q, Float(x), Float(z)) }
-        for (x, z, s) in [(-6.4, -9, 1.2), (6.6, -11, 1.45), (-9, -15, 1.7), (9.4, -16, 1.5), (-17, -12, 1.5), (18, -15, 1.7), (-28, -26, 2.2), (30, -28, 2.3), (1, -30, 2.1), (-8, -40, 2.3), (15, -48, 2.4)] as [(Float, Float, Float)] { put(Kit.node("pine", yaw: x, scale: s), x, z) }
+        for (x, z, s) in [(-7.6, -10, 1.2), (7.6, -11, 1.45), (-9, -17, 1.7), (9.4, -16, 1.5), (-17, -12, 1.5), (18, -15, 1.7), (-28, -26, 2.2), (30, -28, 2.3), (1, -30, 2.1), (-8, -40, 2.3), (15, -48, 2.4)] as [(Float, Float, Float)] { put(Kit.node("pine", yaw: x, scale: s), x, z) }
         put(flag("flag_xk", .zero), -4.7, -5); put(flag("flag_al", .zero), -6.9, -5.6); put(flag("flag_ch", .zero), 4.9, -5)
         put(Kit.node("sheep", yaw: 0.9), 5.6, -2.0); put(Kit.node("sheep", yaw: -2.2, scale: 0.85), 7.2, -4); put(Kit.node("hay", yaw: 0.5, scale: 1.15), -6.8, -2.4)
         for k in 0..<9 { let x = Float(k) * 1.5 - 6; if abs(x) > 1.6 { put(Kit.node("flowers", yaw: x, scale: 1.1, mat: World.leaf), x, -6.4) } }

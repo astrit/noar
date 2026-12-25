@@ -242,9 +242,32 @@ let eagle = src[eb.upperBound..<ee.lowerBound].split(separator: "\n").compactMap
 let stars = [(24.5, 18.0), (31, 14), (38.5, 11.8), (45.5, 11.8), (53, 14), (59.5, 18)].map { star($0.0, $0.1, 2.7) }.joined()
 let svgs: [(String, String, Int)] = [("flag_ch", grab("SWISS"), 256),
     ("flag_xk", grab("KOSOVO").replacingOccurrences(of: "${KOSOVO_MAP}", with: grab("KOSOVO_MAP")).replacingOccurrences(of: "${KOSOVO_STARS.map(([x, y]) => star(x, y, 2.7)).join(\"\")}", with: stars), 358),
+    ("flag_se", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 10\"><path fill=\"#006aa7\" d=\"M0 0h16v10H0z\"/><path fill=\"#fecc02\" d=\"M5 0h2v10H5zM0 4h16v2H0z\"/></svg>", 410),
     ("flag_al", grab("ALBANIA").replacingOccurrences(of: "${EAGLE_HALF}", with: eagle), 358)]
 for (n, s, w) in svgs {
     let im = NSImage(data: Data(s.utf8))!, rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: 256, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep); im.draw(in: NSRect(x: 0, y: 0, width: w, height: 256))
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/\(n).png")); print(n)
 }
+
+// MARK: tattoos, one sheet per man: left half is the left arm, shoulder at the top, wrist at the bottom
+let eagleOnly = "<svg xmlns=\"http://www.w3.org/2000/svg\" " + { let a = grab("ALBANIA").replacingOccurrences(of: "${EAGLE_HALF}", with: eagle); return String(a[a.range(of: "viewBox")!.lowerBound...]).replacingOccurrences(of: "#[eEdDcC][0-9a-fA-F]{5}", with: "none", options: .regularExpression) }()
+func tattoo(_ who: String, _ draw: (NSGraphicsContext) -> Void) {
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1024, pixelsHigh: 1024, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let c = NSGraphicsContext(bitmapImageRep: rep)!; NSGraphicsContext.current = c; NSColor.black.set(); draw(c); c.flushGraphics()
+    try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/tattoo_\(who).png")); print("tattoo_" + who)
+}
+func pts(_ p: [(Double, Double)], _ w: Double, close: Bool = false, fill: Bool = false) { let b = NSBezierPath(); b.move(to: NSPoint(x: p[0].0, y: 1024 - p[0].1)); for q in p.dropFirst() { b.line(to: NSPoint(x: q.0, y: 1024 - q.1)) }; if close { b.close() }; b.lineWidth = w; b.lineJoinStyle = .miter; if fill { b.fill() } else { b.stroke() } }
+func band(_ x: Double, _ y: Double, _ h: Double) { NSBezierPath(rect: NSRect(x: x, y: 1024 - y - h, width: 512, height: h)).fill() }
+func zig(_ x: Double, _ y: Double, _ h: Double, _ n: Int, fill: Bool = true) { for i in 0..<n { let s = 512 / Double(n), a = x + Double(i) * s; pts([(a, y + h), (a + s / 2, y), (a + s, y + h)], 7, close: fill, fill: fill) } }
+func eagleAt(_ x: Double, _ y: Double, _ w: Double) { let im = NSImage(data: Data(eagleOnly.utf8))!, h = w * Double(im.size.height / im.size.width); im.draw(in: NSRect(x: x - w / 2, y: 1024 - y - h / 2, width: w, height: h)) }
+func ring(_ x: Double, _ y: Double, _ r: Double, _ w: Double) { let b = NSBezierPath(ovalIn: NSRect(x: x - r, y: 1024 - y - r, width: r * 2, height: r * 2)); b.lineWidth = w; b.stroke() }
+func word(_ s: String, _ x: Double, _ y: Double, _ size: Double) { let a = NSAttributedString(string: s, attributes: [.font: NSFont(name: "Georgia-Bold", size: size)!, .foregroundColor: NSColor.black]), z = a.size(); NSGraphicsContext.saveGraphicsState(); let t = NSAffineTransform(); t.translateX(by: x, yBy: 1024 - y); t.rotate(byDegrees: -90); t.concat(); a.draw(at: NSPoint(x: -z.width / 2, y: -z.height / 2)); NSGraphicsContext.restoreGraphicsState() }
+func peaks(_ x: Double, _ y: Double, _ k: Double) { pts([(x, y + 90 * k), (x + 80 * k, y + 20 * k), (x + 120 * k, y + 50 * k), (x + 200 * k, y - 60 * k), (x + 260 * k, y + 20 * k), (x + 300 * k, y - 10 * k), (x + 400 * k, y + 90 * k)], 9); pts([(x + 168 * k, y - 16 * k), (x + 190 * k, y + 4 * k), (x + 204 * k, y - 12 * k), (x + 226 * k, y - 22 * k)], 6) }
+func pyramid(_ x: Double, _ y: Double, _ r: Double) { pts([(x - r, y + r * 0.75), (x, y - r * 0.85), (x + r, y + r * 0.75)], 9, close: true); pts([(x, y - r * 0.85), (x + r * 0.3, y + r * 0.75)], 6); for i in 1...3 { let f = Double(i) / 4; pts([(x - r * f, y - r * 0.85 + 1.6 * r * f), (x + r * 0.3 * f, y - r * 0.85 + 1.6 * r * f)], 4) } }
+func sunray(_ x: Double, _ y: Double, _ r: Double) { ring(x, y, r * 0.55, 8); for i in 0..<12 { let a = Double(i) * .pi / 6; pts([(x + cos(a - 0.12) * r * 0.65, y + sin(a - 0.12) * r * 0.65), (x + cos(a) * r, y + sin(a) * r), (x + cos(a + 0.12) * r * 0.65, y + sin(a + 0.12) * r * 0.65)], 1, close: true, fill: true) } }
+tattoo("dad") { _ in eagleAt(256, 650, 250); band(0, 850, 16); zig(0, 872, 34, 10); band(0, 912, 10); band(512, 400, 12); zig(512, 418, 40, 9); pyramid(768, 660, 105); sunray(768, 800, 46); band(512, 890, 22) }
+tattoo("astrit") { _ in pyramid(256, 640, 110); word("NOAR", 256, 880, 60); peaks(570, 660, 1); band(512, 780, 10); zig(512, 796, 30, 12, fill: false); band(512, 834, 10); eagleAt(768, 440, 190) }
+tattoo("agron") { _ in for i in 0..<4 { zig(0, 380 + Double(i) * 62, 56, 7 + i) }; eagleAt(256, 770, 250); word("MALSIJA", 768, 680, 104); band(512, 380, 26); band(512, 418, 8); band(512, 930, 26) }
+tattoo("bekim") { _ in sunray(256, 650, 120); band(0, 810, 8); zig(0, 824, 44, 8); band(0, 874, 8); eagleAt(768, 670, 260) }
+tattoo("ndreca") { _ in peaks(56, 640, 1); band(0, 770, 14); zig(0, 796, 44, 9); band(0, 850, 8); eagleAt(768, 650, 260); band(512, 840, 12); band(512, 862, 5) }

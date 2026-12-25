@@ -1,11 +1,11 @@
 import Foundation
 
-enum Voice: String { case narrator, noar, mum, dad, king, mummy, kian
-    var name: String { switch self { case .narrator: "Story"; case .noar: "Noar"; case .mum: "Mum Dina"; case .dad: "Dad John"; case .kian: "Kian"; case .king: "Pharaoh"; case .mummy: "Mummy" } }
-    var icon: String { switch self { case .narrator: "📖"; case .noar: "👦"; case .mum: "👩"; case .dad: "👨"; case .king: "🤴"; case .mummy: "🧟"; case .kian: "🧒" } }
+enum Voice: String { case narrator, noar, mum, dad, king, mummy, kian, marta, sokol, astrit, gona, lulja, lona, beni, besnik, burim, agron, bekim, ndreca, zef, blerim, teodor, ferdinand, anton, kastriot, uka
+    var name: String { switch self { case .narrator: "Story"; case .noar: "Noar"; case .mum: "Mum Dina"; case .dad: "Dad John"; case .kian: "Kian"; case .king: "Pharaoh"; case .mummy: "Mummy"; case .marta: "Grandmother Marta"; case .sokol: "Grandfather Sokol"; case .astrit: "Uncle Astrit"; case .gona: "Aunt Gona"; case .lulja: "Aunt Lulja"; case .lona: "Teta Lona"; case .beni: "Daja Beni"; case .besnik: "Besniku"; case .burim: "Burimi"; case .agron: "Agron"; case .bekim: "Bekim"; case .ndreca: "Ndreca"; case .zef: "Zef"; case .blerim: "Blerimi"; case .teodor: "Teodori"; case .ferdinand: "Ferdinandi"; case .anton: "Antoni"; case .kastriot: "Kastrioti"; case .uka: "Uka" } }
+    var icon: String { switch self { case .narrator: "📖"; case .noar: "👦"; case .mum: "👩"; case .dad: "👨"; case .king: "🤴"; case .mummy: "🧟"; case .kian: "🧒"; case .marta: "👵"; case .sokol: "👴"; case .gona, .lulja, .lona: "👩"; default: "👨" } }
 }
 /// Camera angles for story pages
-enum Shot { case wide, noar, cat, pyramid, king, duo, treasure, mummies, room, family, sail, fly, home, alps }
+enum Shot { case wide, noar, cat, pyramid, king, duo, treasure, mummies, room, family, sail, fly, home, alps, dress }
 
 struct Page { var who: Voice, text: String, shot: Shot; var onRadio: Bool { (who == .mum || who == .dad) && [.noar, .duo].contains(shot) }; init(_ w: Voice, _ s: Shot, _ t: String) { who = w; shot = s; text = t } }
 struct Fact { var title: String, short: String, long: String }
@@ -28,7 +28,7 @@ let chapters: [Chapter] = [
             Page(.narrator, .pyramid, "But one night a sandstorm blew it into six pieces! Each piece landed inside a different pyramid."),
             Page(.mummy, .cat, "Yaaawn. Without the light, we can't sleep. We are so very grumpy!"),
             Page(.noar, .noar, "Hi! I'm Noar, and this is my cat, Miu. We can find the pieces!"),
-            Page(.kian, .family, "Go for it, brother! Look out for me inside. I'll be there to cheer for you!"),
+            Page(.kian, .family, "Go, Noar, go! Kian will clap, clap, clap!"),
             Page(.mum, .family, "Take this radio, Noar. When Dad and I call, listen carefully. We will help you stay safe."),
             Page(.king, .king, "I am King Djoser. My pyramid has six giant steps. It is the very first one! Run inside, young explorer!"),
         ],
@@ -122,7 +122,7 @@ let chapters: [Chapter] = [
             Page(.noar, .noar, "Talking walls? How?"),
             Page(.king, .king, "With picture writing! We call the pictures hieroglyphs. They are magic words, to keep me safe."),
             Page(.mum, .noar, "It's getting late, Noar. One more adventure, and then it's bedtime."),
-            Page(.kian, .family, "I already brushed my teeth, Noar! Race you to bed!"),
+            Page(.kian, .family, "Teeth all clean! Night night, Noar!"),
             Page(.noar, .duo, "But I'm not tired! Yaaawn. Okay, maybe a little bit."),
         ],
         outro: [
@@ -169,7 +169,7 @@ let chapters: [Chapter] = [
             Page(.noar, .sail, "Look, Kian! Water everywhere! Is that the sea?"),
             Page(.dad, .sail, "It is! The Nile ends here, in the Mediterranean Sea. Wave goodbye to Egypt, boys!"),
             Page(.narrator, .fly, "Across the water, an airplane was waiting. Seat belts on! Up, up, up, into the clouds!"),
-            Page(.kian, .fly, "I can see green hills and big mountains. That's Kosovo!"),
+            Page(.kian, .fly, "Look! Mountains! Big, big mountains!"),
             Page(.mum, .home, "Here we are, boys. Gurrakoc, near Istog. Our home!"),
             Page(.noar, .duo, "Oh no, Miu! Three little mummies hid in my suitcase! They want one more hug. Run!"),
         ],
@@ -192,7 +192,7 @@ let swiss = Chapter(id: 7, title: "Home in Switzerland", place: "Switzerland", d
     intro: [
         Page(.narrator, .fly, "When the holiday was over, the airplane flew over snowy mountains to Switzerland, where Noar lives now."),
         Page(.noar, .alps, "I have two homes, Miu! One in Gurrakoc, and one right here."),
-        Page(.kian, .alps, "And two lots of mountains to climb. Race you to the top!"),
+        Page(.kian, .alps, "Up, up, up! Kian wants to go up!"),
         Page(.mum, .alps, "Home is wherever we are together."),
         Page(.narrator, .alps, "That night Noar dreamed of pyramids, sleepy mummies, and the next adventure. The end."),
     ], outro: [], facts: [], quiz: Quiz(ask: "", options: [], right: 0, why: ""))

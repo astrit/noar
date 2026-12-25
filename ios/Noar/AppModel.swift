@@ -6,6 +6,8 @@ struct Progress: Codable {
     var unlocked = 0, coins = 0, best = 0, hats: Set<Hat> = [.none], hat: Hat = .none, taught = false, finale = false
     var designs: [PyramidDesign] = [], draft = PyramidDesign()
     var narration = true, music = true, effects = true, pace = 1
+    var fit: Fit? // from the wardrobe; optional so that older saves still open
+    var outfit: Fit { get { fit ?? Fit() } set { fit = newValue } }
     static let paces: [Float] = [0.82, 1, 1.2]
     static func load() -> Progress {
         var p = (UserDefaults.standard.data(forKey: "progress").flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }) ?? Progress()
@@ -15,7 +17,7 @@ struct Progress: Codable {
     func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "progress") } }
 }
 
-enum Screen: Equatable { case title, map, story, run, quiz, results, builder, book, wardrobe, grownups }
+enum Screen: Equatable { case title, map, story, run, quiz, results, builder, book, wardrobe, grownups, visit, tree }
 
 final class AppModel: ObservableObject {
     @Published var screen: Screen = .title
@@ -31,6 +33,10 @@ final class AppModel: ObservableObject {
     @Published var page = 0
     @Published var outro = false
     @Published var chapter = 0
+    // the visit to Gurrakoc
+    @Published var visit = VisitHUD()
+    @Published var aside: Line?
+    private(set) var visitFromStory = false
     // builder
     @Published var paint: PyramidDesign.Block = .sand
     @Published var built = 0
@@ -45,7 +51,7 @@ final class AppModel: ObservableObject {
     var back: Screen = .title
 
     init() { applySettings() }
-    private func applySettings() { narrator.enabled = p.narration; let s = Sound.shared; if s.musicOn != p.music { s.musicOn = p.music }; s.fxOn = p.effects }
+    private func applySettings() { Noar.fit = p.outfit; narrator.enabled = p.narration; let s = Sound.shared; if s.musicOn != p.music { s.musicOn = p.music }; s.fxOn = p.effects }
 
     // MARK: stages
     /// Cover the screen, build a 3D stage in the background, then reveal it
@@ -53,7 +59,7 @@ final class AppModel: ObservableObject {
         narrator.stop(); withAnimation(.easeIn(duration: 0.25)) { veil = true }
         Sound.shared.music(music)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) { [self] in
-            renderer.clear(); caught = false; paused = false; toast = nil; factCard = nil
+            renderer.clear(); caught = false; paused = false; toast = nil; aside = nil; factCard = nil
             DispatchQueue.global(qos: .userInitiated).async { [self] in
                 let st = make(); SCNTransaction.flush()
                 DispatchQueue.main.async { [self] in
@@ -126,7 +132,91 @@ final class AppModel: ObservableObject {
     }
     func afterResults() {
         if result.endless { config.design != nil ? openBuilder(config.design) : goTitle() } else {
-            let c = chapter; goMap(c); if c < swiss.id { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in if screen == .map, chapter == c { travel(to: c + 1) } } } }
+            let c = chapter; if c == 6 { startVisit(story: true); return }; goMap(c); if c < swiss.id { DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in if screen == .map, chapter == c { travel(to: c + 1) } } } }
+    }
+
+    // MARK: the visit
+    var visitStage: VisitStage? { renderer.stage as? VisitStage }
+    func startVisit(story: Bool = false) {
+        visitFromStory = story; visit = VisitHUD(); let h = p.hat
+        present(.visit, music: "map") { [weak self] in let s = VisitStage(hat: h); s.autopilot = Debug.auto; s.emit = { e in DispatchQueue.main.async { self?.on(e) } }; return s }
+    }
+    private func on(_ e: VisitStage.Event) {
+        guard screen == .visit || veil else { return }
+        switch e {
+        case let .talk(v, f): aside = nil; visit.with = v; visit.lines = Gurrakoc.talk(v, flowers: f); visit.line = 0; if v == .lulja { Sound.shared.play("meow", 0.3) }; readLine()
+        case let .near(v): visit.near = v
+        case let .met(s): if s.count > visit.met.count, s.count > 1 { p.coins += 10; Sound.shared.play("listen_ok") }; visit.met = s
+        case let .metres(d): visit.metres = d
+        case let .flowers(k): visit.flowers = k; p.coins += 5
+        case let .toast(t): if t.contains("+10") { p.coins += 10 }; show(t)
+        case let .say(t, w): let l = Line(w, t); withAnimation(.spring) { aside = l }; narrator.say(t, w); DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.aside?.text == t { withAnimation { self.aside = nil } } }
+        case let .sfx(n): Sound.shared.play(n)
+        case let .rope(r): visit.rope = r
+        case .won: wonMatch()
+        }
+    }
+    func readLine() {
+        guard visit.lines.indices.contains(visit.line) else { return }; let l = visit.lines[visit.line]; visitStage?.send(.speaker(l.who)); if l.flag, visit.game { visitStage?.send(.crown); Sound.shared.play("win"); p.coins += 100 } else if l.flag, let w = visit.with { visitStage?.send(.flag(w)); Sound.shared.play("swish", 0.6) }; if l.ink { visitStage?.send(.tattoos); Sound.shared.play("win") }; narrator.say(l.text, l.who)
+        if Debug.auto { let k = visit.line, w = visit.with, ph = visit.photo, t0 = visit.lines.first?.text; DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [self] in if screen == .visit, visit.line == k, visit.with == w, visit.photo == ph, visit.lines.first?.text == t0, !visit.lines.isEmpty { nextLine() } } }
+    }
+    func nextLine() {
+        guard !visit.lines.isEmpty else { return }
+        if visit.line + 1 < visit.lines.count { visit.line += 1; Sound.shared.play("page"); readLine(); return }
+        narrator.stop(); let v = visit.with; visit.lines = []; visit.line = 0
+        if visit.photo { snap() } else if visit.game { if visit.won { visit.card = true; Sound.shared.play("win") } else { visit.pulling = true; visitStage?.send(.go); Sound.shared.play("launch") } } else { visitStage?.send(.endTalk); if v == .beni { playMatch() } }
+    }
+
+    // MARK: tug of war, Malsija against Bibaj
+    /// Straight from the title screen
+    func startMatch() {
+        visitFromStory = false; visit = VisitHUD(); visit.game = true; visit.solo = true; let h = p.hat
+        present(.visit, music: "run") { [weak self] in let s = VisitStage(hat: h); s.autopilot = Debug.auto; s.emit = { e in DispatchQueue.main.async { self?.on(e) } }; s.send(.tug); return s } then: { [weak self] in guard let self, screen == .visit else { return }; introduce(0) }
+    }
+    /// Presents both teams, one player after the other
+    func introduce(_ i: Int) {
+        guard screen == .visit, visit.game, !visit.pulling, !visit.won else { return }
+        guard Gurrakoc.intro.indices.contains(i) else { visit.intro = nil; narrator.stop(); curtain { [self] in visitStage?.send(.ropes) } then: { [self] in visit.lines = Gurrakoc.ready; visit.line = 0; readLine() }; return }
+        visit.intro = i; var wait = 2.3
+        switch Gurrakoc.intro[i] {
+        case let .team(home): visitStage?.send(.present(nil, home)); Sound.shared.play("win"); narrator.say(home ? "And now, familja Malsija!" : "Welcome, familja Bibaj!", .narrator); wait = 3
+        case let .player(v): visitStage?.send(.present(v, TugOfWar.malsija.contains(v))); Sound.shared.play("swish", 0.5); narrator.say(v.name + "! " + Gurrakoc.nick(v) + "!", .narrator); if v == .noar { Sound.shared.play("win"); wait = 3.4 }
+        }
+        let turn = visit.turn + 1; visit.turn = turn
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Debug.auto ? 1.1 : wait)) { [self] in if visit.intro == i, visit.turn == turn { introduce(i + 1) } }
+    }
+    func playMatch(again: Bool = false) {
+        let free = visit.free, solo = visit.solo
+        curtain { [self] in Sound.shared.music("run"); var v = VisitHUD(); v.met = visit.met; v.flowers = visit.flowers; v.free = free; v.solo = solo; v.game = true; visit = v; visitStage?.send(.tug); if again { visitStage?.send(.ropes) } } then: { [self] in if again { visit.lines = Gurrakoc.ready; readLine() } else { introduce(0) } }
+    }
+    func pull() { guard visit.pulling else { return }; visitStage?.send(.pull); Sound.shared.play("jump", 0.35); UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    private func wonMatch() {
+        visit.pulling = false; visit.won = true; Sound.shared.play("win"); show("Familja Malsija wins!")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8) { [self] in guard screen == .visit, visit.game, visit.won else { return }
+            curtain { [self] in visitStage?.send(.crowning) } then: { [self] in visit.lines = Gurrakoc.won; visit.line = 0; readLine() } }
+    }
+    func afterMatch() { // on to the photo, or back to wandering
+        if visit.solo { leaveVisit() } else if visit.free { curtain { [self] in Sound.shared.music("map"); visit.game = false; visit.card = false; visit.won = false; visitStage?.send(.look) } then: {} } else { gather() }
+    }
+    private func curtain(_ change: @escaping () -> Void, then: @escaping () -> Void) {
+        withAnimation(.easeIn(duration: 0.3)) { veil = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in guard screen == .visit else { return }; change() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [self] in guard screen == .visit else { return }; withAnimation(.easeOut(duration: 0.5)) { veil = false }; then() }
+    }
+    /// Everybody walks back to the Malsija house for the photo
+    private func gather() {
+        withAnimation(.easeIn(duration: 0.3)) { veil = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in guard screen == .visit else { return }; Sound.shared.music("map"); visit.game = false; visit.card = false; visit.photo = true; visit.near = nil; visit.with = nil; visitStage?.send(.photo) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { [self] in guard screen == .visit else { return }; withAnimation(.easeOut(duration: 0.5)) { veil = false }; visit.lines = Gurrakoc.photo; visit.line = 0; readLine() }
+    }
+    private func snap() {
+        Sound.shared.play("tap"); withAnimation(.easeOut(duration: 0.08)) { visit.flash = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [self] in withAnimation(.easeOut(duration: 0.9)) { visit.flash = false; visit.done = true }; Sound.shared.play("win"); p.coins += 50 }
+    }
+    func lookAround() { visit.done = false; visit.photo = false; visit.free = true; visitStage?.send(.look) }
+    func leaveVisit() {
+        guard visitFromStory else { goTitle(); return }
+        goMap(6); DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [self] in if screen == .map, chapter == 6 { travel(to: swiss.id) } }
     }
 
     // MARK: builder
@@ -147,8 +237,13 @@ final class AppModel: ObservableObject {
     func newDesign(_ s: PyramidDesign.Shape) { var d = PyramidDesign(); d.shape = s; d.name = "Pyramid \(p.designs.count + 1)"; p.draft = d; built = 0; builder?.load(d); Sound.shared.play("page") }
 
     func buy(_ h: Hat) {
+        if h != .none, p.hats.contains(h) || p.coins >= h.cost { p.outfit.cap = .none }
         if p.hats.contains(h) { p.hat = h; Sound.shared.play("tap") } else if p.coins >= h.cost { p.coins -= h.cost; p.hats.insert(h); p.hat = h; Sound.shared.play("power"); narrator.say("You look amazing!", .mum) } else { Sound.shared.play("wrong"); narrator.say("Collect more golden scarabs first!", .narrator); return }
-        (renderer.stage as? StoryStage)?.noar.wear(p.hat)
+        (renderer.stage as? StoryStage)?.dress(p.outfit, p.hat)
+    }
+    /// Put something on from the wardrobe
+    func wear(_ change: (inout Fit) -> Void) {
+        var f = p.outfit; change(&f); if f.cap != .none { p.hat = .none }; p.outfit = f; Sound.shared.play("tap"); (renderer.stage as? StoryStage)?.dress(f, p.hat)
     }
 }
 

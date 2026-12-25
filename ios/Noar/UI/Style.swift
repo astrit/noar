@@ -144,6 +144,6 @@ struct Header: View { var title: String; var close: () -> Void
 struct Face: View { var who: Voice, size: CGFloat
     var body: some View {
         ZStack { Circle().fill(LinearGradient(colors: [Color(0x9fe0f0), Color(0x3aa8c8)], startPoint: .top, endPoint: .bottom))
-            if let i = ["noar": "face_noar", "king": "face_king", "mummy": "face_mummy", "kian": "face_kian", "mum": "face_mum", "dad": "face_dad"][who.rawValue], let u = Mats.image(i, "png") { Image(uiImage: u).resizable().scaledToFit().padding(size * 0.03) } else { Text(who.icon).font(.system(size: size * 0.66)) }
+            if who != .narrator, let u = Mats.image("face_" + who.rawValue, "png") { Image(uiImage: u).resizable().scaledToFit().padding(size * 0.03) } else { Text(who.icon).font(.system(size: size * 0.66)) }
         }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().strokeBorder(goldGradient, lineWidth: max(2, size * 0.05))).accessibilityHidden(true)
     } }

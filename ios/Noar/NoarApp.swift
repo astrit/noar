@@ -26,6 +26,8 @@ struct RootView: View {
                 case .book: BookView()
                 case .wardrobe: WardrobeView()
                 case .grownups: GrownupsView()
+                case .visit: VisitView()
+                case .tree: TreeView()
                 }
             }.transition(.opacity)
             if m.veil { Veil().transition(.opacity).zIndex(10) }
@@ -51,6 +53,9 @@ enum Debug {
     #if DEBUG
     static let args = UserDefaults.standard
     static var on: Bool { args.string(forKey: "screen") != nil }
+    static var pick: Voice? { args.string(forKey: "pick").flatMap(Voice.init) }
+    static var turn: Float? { args.object(forKey: "turn") == nil ? nil : args.float(forKey: "turn") }
+    static var tab: String? { args.string(forKey: "tab") }
     static var auto: Bool { args.bool(forKey: "auto") }
     private static var acc = 0.0, n = 0, worst = 0.0
     static func frame(_ dt: Double) { acc += dt; n += 1; worst = max(worst, dt); if acc > 2 { if on { print(String(format: "FPS %.0f worst %.0fms", Double(n) / acc, worst * 1000)) }; acc = 0; n = 0; worst = 0 } }
@@ -62,6 +67,7 @@ enum Debug {
         setbuf(stdout, nil)
         if args.bool(forKey: "fresh") { m.p = Progress() }
         if args.bool(forKey: "rich") { m.p.coins = 950; m.p.unlocked = 7; m.p.stars = [3, 2, 3, 1, 0, 0, 0]; m.p.scrolls = [[0, 1, 2], [0, 2], [0, 1, 2], [1], [], [], []]; m.p.hats = [.none, .explorer, .pharaoh]; m.p.taught = true }
+        if let f = args.string(forKey: "fit").flatMap({ n in Fit.looks.first { $0.0 == n } }) { m.p.outfit = f.1 }
         if let h = args.string(forKey: "hat").flatMap(Hat.init) { m.p.hat = h }
         let c = args.integer(forKey: "chapter"); m.chapter = c
         switch args.string(forKey: "screen")! {
@@ -79,13 +85,22 @@ enum Debug {
                 } }
         case "sim": Thread.detachNewThread { var jobs = (0..<7).map { RunConfig(chapter: $0) } + (0..<3).map { RunConfig(chapter: $0, endless: true, seed: 11 * ($0 + 1)) }; jobs.append(RunConfig(chapter: 0, tutorial: true)); for p in [Float(0.82), 1.2] { jobs.append(RunConfig(chapter: 5, pace: p)) }
             DispatchQueue.concurrentPerform(iterations: jobs.count) { i in print(RunGame.simulate(jobs[i], limit: jobs[i].endless ? 100 : 240)) }; exit(0) }
+        case "tug": m.startMatch(); if auto { var seen = "", t0 = Date(); Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in let v = m.visit, s = "pulling \(v.pulling) won \(v.won) card \(v.card)"; if s != seen { seen = s; print("TUG", s, String(format: "%.1fs rope %.2f", Date().timeIntervalSince(t0), v.rope)); t0 = Date() } } }
+        case "visit": m.startVisit(story: args.bool(forKey: "story")); if let a = args.string(forKey: "at") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { func go() { if let s = m.visitStage { s.debugSkip = a; if a == "photo" { m.visit.photo = true; m.visit.lines = Gurrakoc.photo; m.visit.line = args.integer(forKey: "page"); m.visit.done = args.bool(forKey: "done"); if args.bool(forKey: "look") { m.visit.lines = []; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { m.lookAround() } } } } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: go) } }; go() } }
+            for k in ["stick", "tap"] { if let a = args.string(forKey: k) { let q = a.split(separator: ",").compactMap { Float($0) }; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { guard let s = m.visitStage else { return }; print(k, q, "from", s.where_); s.send(k == "tap" ? .tap(SIMD2(q[0], q[1]), 430.0 / 932) : .stick(SIMD2(q[0], q[1]))); DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { print(k, "to", s.where_, "talking", m.visit.with?.rawValue ?? "-") } } } }
+            if auto { var seen = ""; Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in let v = m.visit, s = "met \(v.met.count) metres \(v.metres.map { $0 / 50 * 50 } ?? -1) flowers \(v.flowers) won \(v.won) photo \(v.photo) done \(v.done) \(m.screen) stop \(m.chapter)"; if s != seen { seen = s; print("VISIT", s) }; if v.card, !m.veil { m.afterMatch() }; if v.done, m.screen == .visit { m.leaveVisit() } } }
+        case "clothes": // changes everything, all the time
+            m.goTitle(); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.screen = .wardrobe; var n = 0
+                Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { t in n += 1
+                    m.wear { f in f.top = .allCases.randomElement()!; f.topC = .allCases.randomElement()!; f.pants = .allCases.randomElement()!; f.pantsC = .allCases.randomElement()!; f.shoes = .allCases.randomElement()!; f.shoesC = .allCases.randomElement()!; f.soleC = .allCases.randomElement()!; f.cap = .allCases.randomElement()!; f.glasses = .allCases.randomElement()!; f.bag = .allCases.randomElement()! }
+                    if n == 200 { t.invalidate(); let f = m.p.outfit; print("CLOTHES OK", n, "saved", Progress.load().outfit == f); exit(0) } } }
         case "map": m.goMap(c)
         case "story": m.startChapter(); if args.integer(forKey: "page") > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { m.page = args.integer(forKey: "page"); m.readPage() } }
         case "outro": m.pages = chapters[c].outro; m.debugOutro(c, args.integer(forKey: "page"))
         case "run": m.startRun(RunConfig(chapter: c, endless: args.bool(forKey: "endless"), pace: 1, hat: m.p.hat, tutorial: args.bool(forKey: "tutorial"), seed: 7))
         case "builder": var d = PyramidDesign(); d.shape = PyramidDesign.Shape(rawValue: args.string(forKey: "shape") ?? "classic")!; let k = args.integer(forKey: "blocks"), all = PyramidDesign.slots(d.shape); d.blocks = all.prefix(k).map { [.sand, .lime, .sand, .blue, .sand, .gold, .red, .gold][Int($0.y) % 8] }; if args.bool(forKey: "decor") { d.decor = Set(PyramidDesign.Decor.allCases) }; m.openBuilder(d)
         case "custom": var d = PyramidDesign(); d.blocks = PyramidDesign.slots(.classic).map { [.sand, .blue, .gold, .red, .lime, .gold][Int($0.y)] }; m.startCustom(d)
-        case let s: m.goTitle(); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.screen = ["book": .book, "wardrobe": .wardrobe, "grownups": .grownups, "results": .results, "quiz": .quiz][s] ?? .title; if s == "results" { m.chapter = 5; m.p.finale = true; m.result = .init(stars: 3, coins: 214, total: 260, scrolls: 3, listens: 5) } }
+        case let s: m.goTitle(); DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { m.screen = ["book": .book, "wardrobe": .wardrobe, "grownups": .grownups, "tree": .tree, "results": .results, "quiz": .quiz][s] ?? .title; if s == "results" { m.chapter = 5; m.p.finale = true; m.result = .init(stars: 3, coins: 214, total: 260, scrolls: 3, listens: 5) } }
         }
         if let dir = args.string(forKey: "shotdir"), let times = args.string(forKey: "shots") {
             for t in times.split(separator: ",").compactMap({ Double($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + t) { capture(m, "\(dir)/\(args.string(forKey: "name") ?? "s")_\(Int(t)).jpg") } }
@@ -101,7 +116,7 @@ enum Debug {
         try? out.jpegData(compressionQuality: 0.88)?.write(to: URL(fileURLWithPath: path)); print("shot", path)
     }
     #else
-    static let on = false, auto = false
+    static let on = false, auto = false, pick: Voice? = nil, tab: String? = nil, turn: Float? = nil
     static func frame(_ dt: Double) {}
     static func start(_ m: AppModel) { m.goTitle() }
     #endif

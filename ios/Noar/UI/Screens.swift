@@ -6,7 +6,7 @@ struct TitleView: View {
     @State private var bob = false
     var body: some View {
         VStack(spacing: 0) {
-            HStack { HStack(spacing: 7) { Coin(size: 27); Text("\(m.p.coins)").font(rounded(21, .heavy)).foregroundStyle(.white) }.cartouche(); Spacer(); RoundButton(icon: "person.2.fill", label: "For grown-ups", color: lapis, size: 50) { m.screen = .grownups } }
+            HStack { HStack(spacing: 7) { Coin(size: 27); Text("\(m.p.coins)").font(rounded(21, .heavy)).foregroundStyle(.white) }.cartouche(); Spacer(); RoundButton(icon: "gearshape.fill", label: "For grown-ups", color: lapis, size: 50) { m.screen = .grownups } }
             VStack(spacing: -8) { Outlined(text: "N\u{e000}AR'S", size: 88); Outlined(text: "Pyramid Adventures", size: 35).lineLimit(1) }.scaleEffect(bob ? 1.02 : 0.985).padding(.top, 6)
                 .accessibilityElement(children: .ignore).accessibilityLabel("Noar's Pyramid Adventures").accessibilityAddTraits(.isHeader)
                 .onAppear { withAnimation(.easeInOut(duration: 1.8).repeatForever()) { bob = true } }
@@ -14,7 +14,8 @@ struct TitleView: View {
             VStack(spacing: 15) {
                 BigButton(text: "Story", icon: "book.fill", color: orange, size: 32, glyphs: "𓂀𓆣") { m.goMap(m.p.unlocked) }
                 HStack(spacing: 13) { BigButton(text: "Run", icon: "figure.run", color: teal, size: 23) { m.startEndless() }; BigButton(text: "Build", icon: "pyramid.fill", color: lapis, size: 23) { m.openBuilder() } }
-                HStack(spacing: 13) { BigButton(text: "My Scrolls", icon: "scroll.fill", color: clay, size: 18) { m.back = .title; m.screen = .book }; BigButton(text: "Hats", icon: "crown.fill", color: plum, size: 18) { m.screen = .wardrobe } }
+                HStack(spacing: 13) { BigButton(text: "Family", icon: "house.fill", color: Color(0x2f7d3a), size: 17) { m.startVisit() }.accessibilityLabel("Family in Gurrakoc"); BigButton(text: "Rope", icon: "trophy.fill", color: Color(0x2f7d3a), size: 17) { m.startMatch() }.accessibilityLabel("Tug of war"); BigButton(text: "Tree", icon: "tree.fill", color: Color(0x2f7d3a), size: 17) { m.back = .title; m.screen = .tree }.accessibilityLabel("Family tree") }
+                HStack(spacing: 13) { BigButton(text: "My Scrolls", icon: "scroll.fill", color: clay, size: 18) { m.back = .title; m.screen = .book }; BigButton(text: "Style", icon: "tshirt.fill", color: plum, size: 18) { m.screen = .wardrobe } }
             }.frame(maxWidth: 480)
         }.padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 16)
     }
@@ -37,7 +38,7 @@ struct MapView: View {
                 Text(c.title).font(rounded(28, .black)).foregroundStyle(ink).multilineTextAlignment(.center).minimumScaleFactor(0.7).lineLimit(2)
                 Text("\(c.place)  •  \(c.date)").font(rounded(15, .semibold)).foregroundStyle(ink.opacity(0.7)).multilineTextAlignment(.center)
                 if c.id < swiss.id { HStack(spacing: 18) { Stars(n: m.p.stars[c.id], size: 26); HStack(spacing: 4) { Text("📜"); Text("\(m.p.scrolls[c.id].count)/3") }.font(rounded(19, .heavy)).foregroundStyle(ink) }.padding(.vertical, 2) }
-                if locked { HStack { Image(systemName: "lock.fill"); Text("Finish chapter \(m.p.unlocked + 1) first") }.font(rounded(19, .heavy)).foregroundStyle(ink.opacity(0.6)).padding(.vertical, 17) } else { BigButton(text: c.id == swiss.id ? "Visit" : "Play", icon: "play.fill", color: teal, size: 28) { m.startChapter() } }
+                if locked { HStack { Image(systemName: "lock.fill"); Text("Finish chapter \(m.p.unlocked + 1) first") }.font(rounded(19, .heavy)).foregroundStyle(ink.opacity(0.6)).padding(.vertical, 17) } else { BigButton(text: c.id == swiss.id ? "Visit" : "Play", icon: "play.fill", color: teal, size: 28) { m.startChapter() }; if c.id == 6 { BigButton(text: "Visit the family", icon: "figure.walk", color: orange, size: 20) { m.startVisit() } } }
             }.papyrus().frame(maxWidth: 480).id(m.chapter).transition(.scale(scale: 0.95).combined(with: .opacity)).animation(.spring(duration: 0.3), value: m.chapter)
         }.padding(.horizontal, 18).padding(.vertical, 10)
         .contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 30).onEnded { v in if abs(v.translation.width) > 40 { m.travel(to: m.chapter + (v.translation.width < 0 ? 1 : -1)) } })
@@ -157,7 +158,7 @@ struct ResultsView: View {
                     Text("⭐️ " + chapters[m.chapter].lesson).font(rounded(20, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
                 }
                 HStack(spacing: 10) { stat("𓆣", "\(r.coins)"); if !r.endless { stat("📜", "\(r.scrolls)/3") }; stat("👂", "\(r.listens)") }
-                BigButton(text: !r.endless && m.chapter >= 5 ? (m.chapter == 5 ? "Time to go home" : "Fly on!") : r.endless ? (m.config.design != nil ? "My pyramid" : "Home") : "Sail on!", icon: r.endless ? "house.fill" : "sailboat.fill", color: teal) { m.afterResults() }
+                BigButton(text: !r.endless && m.chapter >= 5 ? (m.chapter == 5 ? "Time to go home" : "Meet the family!") : r.endless ? (m.config.design != nil ? "My pyramid" : "Home") : "Sail on!", icon: r.endless ? "house.fill" : m.chapter == 6 ? "figure.walk" : "sailboat.fill", color: teal) { m.afterResults() }
                 BigButton(text: "Again", icon: "arrow.counterclockwise", color: orange, size: 20) { r.endless ? m.startRun(m.config) : m.startChapter() }
             }.papyrus().frame(maxWidth: 480)
         }.padding(16).onAppear { for i in 1...3 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 * Double(i)) { withAnimation(.spring(duration: 0.5, bounce: 0.5)) { shown = i }; if i <= r.stars, !r.endless { Sound.shared.play("coin") } } } }
@@ -193,17 +194,50 @@ struct BookView: View {
 }
 
 struct WardrobeView: View {
+    enum Tab: String, CaseIterable { case looks = "Looks", tops = "Tops", pants = "Pants", shoes = "Shoes", caps = "Caps", glasses = "Glasses", bag = "Bag", hats = "Hats"
+        var focus: StoryStage.Focus { switch self { case .looks: .all; case .tops, .bag: .top; case .pants: .legs; case .shoes: .feet; case .caps, .glasses, .hats: .head } } }
     @EnvironmentObject var m: AppModel
+    @State private var tab = Tab(rawValue: Debug.tab ?? "") ?? .looks
+    @State private var last: CGFloat = 0
+    private var stage: StoryStage? { m.renderer.stage as? StoryStage }
     var body: some View {
-        VStack { HStack { RoundButton(icon: "chevron.left", label: "Back", color: orange, size: 54) { m.screen = .title }; Spacer(); HStack(spacing: 7) { Coin(size: 28); Text("\(m.p.coins)").font(rounded(22, .heavy)).foregroundStyle(.white) }.cartouche() }
-            Spacer()
-            VStack(spacing: 13) { Outlined(text: "Noar's Hats", size: 32)
-                ScrollView(.horizontal) { HStack(spacing: 13) { ForEach(Hat.allCases) { h in let own = m.p.hats.contains(h), on = m.p.hat == h
-                    Button { m.buy(h) } label: { VStack(spacing: 7) { Text(["🚫", "🤠", "🤴", "🦅", "👑"][Hat.allCases.firstIndex(of: h)!]).font(.system(size: 46)); Text(h.title).font(rounded(17, .heavy)); if own { Text(on ? "Wearing" : "Wear").font(rounded(16, .heavy)).padding(.horizontal, 12).padding(.vertical, 4).background(.white.opacity(0.25), in: Capsule()) } else { HStack(spacing: 4) { Coin(size: 20); Text("\(h.cost)").font(rounded(17, .black)) } } }.foregroundStyle(.white).frame(width: 118, height: 142) }.buttonStyle(Chunky(color: on ? teal : (own ? lapis : (m.p.coins >= h.cost ? orange : Color(0x8a7050))), radius: 14)) } }.padding(.vertical, 12).padding(.horizontal, 4) }.scrollIndicators(.hidden)
-            }.papyrus(18).frame(maxWidth: 680)
-        }.padding(16).onAppear { focus(.noar) }.onDisappear { if m.screen == .title { focus(nil) } }
+        VStack(spacing: 0) {
+            HStack { RoundButton(icon: "chevron.left", label: "Back", color: orange, size: 54) { m.narrator.stop(); m.screen = .title }; Spacer(); if tab == .hats { HStack(spacing: 7) { Coin(size: 28); Text("\(m.p.coins)").font(rounded(22, .heavy)).foregroundStyle(.white) }.cartouche() } }
+            Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 2).onChanged { g in stage?.turn(Float(g.translation.width - last) * 0.013); last = g.translation.width }.onEnded { _ in last = 0 }).accessibilityLabel("Drag to turn Noar round")
+            VStack(spacing: 10) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 4), spacing: 11) { ForEach(Tab.allCases, id: \.self) { t in Button { tab = t; Sound.shared.play("tap"); look() } label: { Text(t.rawValue).font(rounded(17, .heavy)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).frame(height: 40) }.buttonStyle(Chunky(color: tab == t ? plum : clay, radius: 11, depth: 5)).accessibilityAddTraits(tab == t ? .isSelected : []) } }
+                choices.frame(height: 194)
+            }.papyrus(14).frame(maxWidth: 680)
+        }.padding(14).onAppear { stage?.title = false; stage?.speaker = .narrator; stage?.face(0); stage?.shot = .dress; look(); DispatchQueue.global(qos: .utility).async { Noar.stock() } }
+            .onDisappear { if m.screen == .title { stage?.title = true; stage?.shot = .wide } }
     }
-    private func focus(_ s: Shot?) { guard let st = m.renderer.stage as? StoryStage else { return }; st.title = s == nil; st.shot = s ?? .wide; st.speaker = .narrator }
+    private func look() { stage?.focus(tab.focus); stage?.face(Debug.turn ?? (tab == .bag ? 2.5 : tab == .shoes ? 0.6 : 0)) }
+    @ViewBuilder private var choices: some View { let f = m.p.outfit
+        switch tab {
+        case .looks: strip { ForEach(Array(Fit.looks.enumerated()), id: \.offset) { k, l in card(l.0, .look(k), f == l.1 && m.p.hat == .none, width: 104, height: 170) { m.wear { $0 = l.1 }; if k == 0 { m.narrator.say("Black on black. So cool!", .noar) } } } }
+        case .tops: pick(Fit.Top.allCases, f.top, \.title, { .top($0, f.topC, f.bag) }, { v in m.wear { $0.top = v } }) { colours(f.topC) { c in m.wear { $0.topC = c } } }
+        case .pants: pick(Fit.Pants.allCases, f.pants, \.title, { .pants($0, f.pantsC) }, { v in m.wear { $0.pants = v } }) { colours(f.pantsC) { c in m.wear { $0.pantsC = c } } }
+        case .shoes: pick(Fit.Shoes.allCases, f.shoes, \.title, { .shoes($0, f.shoesC, f.soleC) }, { v in m.wear { $0.shoes = v } }, height: 96) { VStack(spacing: 0) { colours(f.shoesC, "Shoe", 32) { c in m.wear { $0.shoesC = c } }; colours(f.soleC, "Sole", 32) { c in m.wear { $0.soleC = c } } } }
+        case .caps: pick(Fit.Cap.allCases, m.p.hat == .none ? f.cap : nil, \.title, { $0 == .none ? nil : .cap($0, f.capC) }, { v in m.wear { $0.cap = v } }) { colours(f.capC) { c in m.wear { $0.capC = c } }.opacity(f.cap == .none ? 0.4 : 1).disabled(f.cap == .none) }
+        case .glasses: pick(Fit.Glasses.allCases, f.glasses, \.title, { $0 == .none ? nil : .glasses($0, f.glassesC) }, { v in m.wear { $0.glasses = v } }) { colours(f.glassesC) { c in m.wear { $0.glassesC = c } }.opacity(f.glasses == .none ? 0.4 : 1).disabled(f.glasses == .none) }
+        case .bag: strip { ForEach(Fit.Bag.allCases, id: \.self) { v in card(v.rawValue.capitalized, .bag(v), f.bag == v, width: 104, height: 150) { m.wear { $0.bag = v } } } }
+        case .hats: strip { ForEach(Hat.allCases) { h in let own = m.p.hats.contains(h), on = m.p.hat == h
+            card(h.title, h == .none ? nil : .hat(h), on, width: 104, height: 150, price: own ? nil : h.cost) { m.buy(h) } } }
+        }
+    }
+    private func card(_ t: String, _ item: Photos.Item?, _ on: Bool, width: CGFloat = 104, height: CGFloat = 122, price: Int? = nil, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { VStack(spacing: 3) {
+            ZStack { RoundedRectangle(cornerRadius: 10).fill(RadialGradient(colors: [Color(0xfff6dc), Color(0xd9b57c)], center: .center, startRadius: 4, endRadius: height * 0.62))
+                if let item { Photo(item: item).padding(5) } else { Image(systemName: "nosign").font(.system(size: 34, weight: .bold)).foregroundStyle(Color(0x8a5a2c).opacity(0.6)) } }
+            HStack(spacing: 4) { if let price { Coin(size: 17); Text("\(price)").font(rounded(15, .black)) } else { Text(t).font(rounded(15, .heavy)).lineLimit(1).minimumScaleFactor(0.7) } }.foregroundStyle(.white).frame(height: 19)
+        }.padding(7).frame(width: width, height: height) }.buttonStyle(Chunky(color: on ? teal : lapis, radius: 13, depth: 6)).accessibilityLabel(price.map { "\(t), \($0) scarabs" } ?? t).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func strip<C: View>(@ViewBuilder _ c: () -> C) -> some View { ScrollView(.horizontal) { HStack(spacing: 11) { c() }.padding(.vertical, 8).padding(.horizontal, 4) }.scrollIndicators(.hidden) }
+    private func pick<V: Hashable, C: View>(_ all: [V], _ now: V?, _ title: @escaping (V) -> String, _ item: @escaping (V) -> Photos.Item?, _ act: @escaping (V) -> Void, height: CGFloat = 122, @ViewBuilder _ under: () -> C) -> some View { VStack(spacing: 2) { strip { ForEach(all, id: \.self) { v in card(title(v), item(v), v == now, height: height) { act(v) } } }; under(); Spacer(minLength: 0) } }
+    private func colours(_ now: Fit.Dye, _ name: String? = nil, _ size: CGFloat = 46, _ act: @escaping (Fit.Dye) -> Void) -> some View {
+        HStack(spacing: 8) { if let name { Text(name).font(rounded(16, .heavy)).foregroundStyle(Color(0x4a2c12)).frame(width: 46, alignment: .leading) }
+            ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(Fit.Dye.allCases, id: \.self) { c in Button { act(c) } label: { Circle().fill(Color(c.hex)).overlay(Circle().stroke(c == now ? Color(0xffc93c) : .white.opacity(0.8), lineWidth: c == now ? 5 : 2)).frame(width: size, height: size).shadow(color: .black.opacity(0.35), radius: 2, y: 2) }.buttonStyle(.plain).accessibilityLabel(c.rawValue).accessibilityAddTraits(c == now ? .isSelected : []) } }.padding(5) }.scrollIndicators(.hidden) }
+    }
 }
 
 struct GrownupsView: View {
@@ -217,7 +251,7 @@ struct GrownupsView: View {
                     Toggle("Music", isOn: $m.p.music); Toggle("Sound effects", isOn: $m.p.effects)
                     Text("Running speed"); HStack(spacing: 9) { ForEach(0..<3, id: \.self) { i in Button { m.p.pace = i; Sound.shared.play("tap") } label: { Text(["Gentle", "Normal", "Fast"][i]).font(rounded(17, .heavy)).lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 11).frame(maxWidth: .infinity).tile(m.p.pace == i, orange) }.buttonStyle(.plain).accessibilityAddTraits(m.p.pace == i ? .isSelected : []) } }
                 }.font(rounded(19, .bold)).foregroundStyle(ink).tint(teal).papyrus()
-                VStack(alignment: .leading, spacing: 10) { Text("About the game").font(rounded(21, .black)); Text("Six chapters visit real pyramids, and the seventh brings the family home to Gurrakoc. Along the way, Noar finds three history scrolls and hears Mum Dina or Dad John on the radio. Doing what they say earns extra treasure, and every chapter ends with a small lesson about listening.\n\nDates are approximate. Talking pharaohs, sleepy mummies and the Sun Amulet are make-believe, and the villages are drawn from imagination.\n\nNo ads, no purchases, no accounts, and nothing is collected. Progress stays on this device.").font(rounded(16, .medium)).lineSpacing(3); Text("For a more natural reading voice, add an Enhanced or Premium English voice in the device's Accessibility settings, under Spoken Content.").font(rounded(15, .medium)).foregroundStyle(ink.opacity(0.75)) }.foregroundStyle(ink).papyrus()
+                VStack(alignment: .leading, spacing: 10) { Text("About the game").font(rounded(21, .black)); Text("Six chapters visit real pyramids, and the seventh brings the family home to Gurrakoc, where Noar can walk around, meet his relatives, visit Dajt and play tug of war. Familja Malsija always wins that game, however slowly you tap. Albanian sayings are shown on screen for you to read together, because the reading voice speaks English. Along the way, Noar finds three history scrolls and hears Mum Dina or Dad John on the radio. Doing what they say earns extra treasure, and every chapter ends with a small lesson about listening.\n\nDates are approximate. Talking pharaohs, sleepy mummies and the Sun Amulet are make-believe, and the villages are drawn from imagination.\n\nNo ads, no purchases, no accounts, and nothing is collected. Progress stays on this device.").font(rounded(16, .medium)).lineSpacing(3); Text("For a more natural reading voice, add an Enhanced or Premium English voice in the device's Accessibility settings, under Spoken Content.").font(rounded(15, .medium)).foregroundStyle(ink.opacity(0.75)) }.foregroundStyle(ink).papyrus()
                 Button("Erase all progress", role: .destructive) { ask = true }.font(rounded(17, .bold)).frame(maxWidth: .infinity).padding(14).tile(false)
             }.frame(maxWidth: 600).padding(.horizontal, 16).padding(.bottom, 30).frame(maxWidth: .infinity) }.scrollIndicators(.hidden)
         }.padding(.top, 10).background(LinearGradient(colors: [Color(0x1d3f7a).opacity(0.75), Color(0x2b1b12).opacity(0.85)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())

@@ -3,104 +3,20 @@ import Foundation
 import simd
 
 let SKIN: UInt32 = 0xf4c3a0, GOLD: UInt32 = 0xf2b531
-// Clothes and hair change per person: see family()
-enum Style { case crew, curly, long, beard }
-var WHO = "noar", STYLE = Style.crew, HAIR: UInt32 = 0x9c6f42, FADE: UInt32 = 0xc99a72, BROW: UInt32 = 0x7d5530
-var HOODIE: UInt32 = 0x26262d, TRIM: UInt32 = 0x32323b, STRAP: UInt32 = 0xb91c1f, PANTS: UInt32 = 0x5b6675, RED: UInt32 = 0xe4282a, PACK: UInt32 = 0xc81f22
-/// Noar's brother Kian, mum Dina and dad John share Noar's body parts, with their own hair and colours
-func family(_ out: String) {
-    lodScale = 1.35
-    for (who, st, hair, fade, brow, top, trim, strap, pants, shoe) in [("kian", .curly, 0x5a3820, 0x6d4729, 0x4a2c18, 0x2f8a4c, 0x226b39, 0x1d58c9, 0x3d4f7a, 0x1d58c9), ("mum", .long, 0x6e4124, 0x6e4124, 0x5a3520, 0x17958c, 0x0f736c, 0x17958c, 0xe9dcc0, 0xd9962a), ("dad", .beard, 0x4a3222, 0x5a3e2b, 0x3d2818, 0x2556a8, 0x1b4183, 0x2556a8, 0x8a6d49, 0x6b4526)] as [(String, Style, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32, UInt32)] {
-        WHO = who; STYLE = st; HAIR = hair; FADE = fade; BROW = brow; HOODIE = top; TRIM = trim; STRAP = strap; PANTS = pants; RED = shoe; PACK = shoe
-        for f in [noarHead, noarTorso, noarUpperArm, noarForearm, noarThigh, noarShin] { f().write(out) }
-        if who == "kian" { noarPack().write(out) }
-    }
-}
+let RED: UInt32 = 0xe4282a, PACK: UInt32 = 0xc81f22
+
 let WRAP: UInt32 = 0xe9d9b4, STONE: UInt32 = 0xe6bd7c, STATUE: UInt32 = 0x2f3138, LAPIS: UInt32 = 0x1f4fb5, TURQ: UInt32 = 0x27b7ab
 
 func allModels() -> [() -> Mesh] {
-    [noarHead, noarHeadHat, blockWhite, noarTorso, noarUpperArm, noarForearm, noarThigh, noarShin, noarPack, eye,
+    [blockWhite, noarPack, eye,
      mummyHead, mummyTorso, mummyUpperArm, mummyForearm, mummyLeg,
      catBody, catHead, catLeg, catTail,
      pharaohHead, pharaohBody, pharaohArm, pharaohForearm,
      anubis, sphinx, scarab, ankh, scroll, eyeOfHorus, wing, heart,
      palm, reeds, flowers, bush, pot, potBroken, brazier, column, columnBroken, lintel, blockA, blockB, blockC, blockLow, boulder, sarcophagus, coffinLid, statueKing, camel, boat, tent, cart, crate, capstone, obelisk, lion,
-     pine, hay, sheep, plane, timber, cloud, hatExplorer, hatPharaoh, hatFalcon, hatSun, amulet, pedestal, sandRock, chest, gateArch]
+     pine, hay, sheep, plane, timber, cloud, car, tree, hatExplorer, hatPharaoh, hatFalcon, hatSun, amulet, pedestal, sandRock, chest, gateArch]
 }
 
-// MARK: Noar — matches the website: crew cut, black hoodie, gold emblem, red backpack
-/// Short hair only, so hats sit properly
-func noarHeadHat() -> Mesh { noarHead(hair: false) }
-func noarHead() -> Mesh { noarHead(hair: true) }
-func noarHead(hair: Bool) -> Mesh {
-    let s = Sculpt(hair ? WHO + "_head" : "noar_head_hat", STYLE == .long ? V3(-0.4, -0.2, -0.44) : V3(-0.36, -0.08, -0.38), V3(0.4, 0.72, 0.4), 0.0056)
-    let c = V3(0, 0.28, 0)
-    s.add(cone(V3(0, -0.04, -0.01), V3(0, 0.1, 0), 0.075, 0.08), 0xe8b18c, k: 0)
-    s.add(ellipsoid(c + V3(0, 0.03, -0.01), V3(0.262, 0.25, 0.25)), SKIN, k: 0.04, rough: 0.55)
-    s.add(both(sphere(c + V3(0.095, -0.085, 0.1), 0.125)), SKIN, k: 0.1, rough: 0.55)
-    s.add(ellipsoid(c + V3(0, -0.15, 0.12), V3(0.095, 0.07, 0.085)), SKIN, k: 0.09, rough: 0.55)
-    // ears
-    s.add(both(ellipsoid(c + V3(0.262, -0.01, -0.015), V3(0.038, 0.068, 0.05))), SKIN, k: 0.02, rough: 0.55)
-    s.cut(both(ellipsoid(c + V3(0.294, -0.005, 0.0), V3(0.016, 0.04, 0.027))), nil, k: 0.02)
-    // eye sockets, nose
-    s.cut(both(ellipsoid(c + V3(0.095, 0.02, 0.272), V3(0.062, 0.066, 0.045))), nil, k: 0.045)
-    s.add(ellipsoid(c + V3(0, -0.045, 0.25), V3(0.032, 0.028, 0.036)), 0xf0b592, k: 0.03, rough: 0.5)
-    // open smile with teeth
-    let mouth: SDF = { p in
-        let q = p - c, y = q.y + 0.112 + q.x * q.x * -2.6
-        let upper = y, body = ellipsoid(V3(0, -0.105, 0.23), V3(0.08, 0.062, 0.1))(q)
-        return max(body, upper)
-    }
-    s.cut({ p in max(mouth(p), 0.205 - p.z) }, 0x7a2424, k: 0.012)
-    s.paint({ p in max(mouth(p) - 0.004, 0.21 - p.z) }, 0x8c2a2c)
-    s.add({ p in let q = p - c; return max(max(box(V3(0, -0.105, 0.2), V3(0.052, 0.02, 0.018), 0.012)(q), mouth(p) + 0.001), -1) }, 0xffffff, rough: 0.25)
-    s.add(ellipsoid(c + V3(0, -0.158, 0.19), V3(0.04, 0.016, 0.03)), 0xe8707a, rough: 0.4)
-    // rosy cheeks
-    s.paint(both(sphere(c + V3(0.165, -0.075, 0.2), 0.03)), 0xf0938a, soft: 0.045)
-    // crew cut: short sides, fuller top, small quiff
-    let shell = ellipsoid(c + V3(0, 0.035, -0.012), V3(0.274, 0.264, 0.263))
-    let hairline: SDF = { p in
-        let q = p - c
-        let front = 0.172 + 0.012 * cos(q.x * 26) * smooth(0.0, 0.2, q.z)
-        let side: Float = -0.05 - 0.05 * smooth(0, -0.2, q.z)
-        let t = smooth(-0.02, 0.14, q.z)
-        return mixf(side, front, t) - q.y
-    }
-    s.add({ p in max(shell(p), hairline(p)) }, FADE, k: 0.004, rough: 0.95)
-    let top = ellipsoid(c + V3(0, 0.12, 0.005), V3(0.242, 0.205, 0.252))
-    if hair, STYLE != .long { s.add({ p in
-        let q = p - c
-        let strands = (noise(V3(q.x * 42, q.y * 14, q.z * 11)) - 0.5) * 0.026 + (noise(V3(q.x * 90, q.y * 30, q.z * 22)) - 0.5) * 0.01
-        return max(top(p) + strands, 0.168 + 0.01 * cos(q.x * 40) - q.y - smooth(0.12, -0.12, q.z) * 0.1)
-    }, HAIR, k: 0.025, rough: 0.9) }
-    for (x, r) in [(-0.12, 0.05), (-0.055, 0.06), (0.015, 0.064), (0.085, 0.056), (0.145, 0.045)] as [(Float, Float)] where hair && STYLE != .long && STYLE != .curly {
-        s.add(cone(c + V3(x, 0.235, 0.15), c + V3(x + 0.035, 0.305, 0.2 - abs(x) * 0.35), r, 0.018), HAIR, k: 0.03, rough: 0.9)
-    }
-    s.shade { p, col in
-        let q = p - c
-        guard q.y > 0.1 || q.z < 0.1, col.x < 0.85 else { return col }
-        return col * (0.82 + 0.36 * noise(V3(q.x * 70, q.y * 20, q.z * 16)))
-    }
-    switch STYLE {
-    case .crew: break
-    case .curly: // a mop of curls
-        for i in 0..<34 { let a = Float(i) * 2.4, h = 0.1 + 0.19 * Float(i) / 34, r = 0.25 * (1 - pow(max(0, h - 0.1) / 0.24, 2)).squareRoot(), z = r * cos(a); if z > 0.1, h < 0.19 { continue }; s.add(sphere(c + V3(r * sin(a), h, z - 0.005), 0.058), HAIR, k: 0.012, rough: 0.9) }
-    case .long: // parted, falls behind the shoulders
-        s.add({ p in let q = p - c; return max(ellipsoid(V3(0, 0.06, -0.005), V3(0.285, 0.262, 0.272))(q), 0.15 - 0.1 * abs(abs(q.x) - 0.02) * 4 * smooth(0, 0.1, q.z) - q.y + 0.02 * smooth(0.05, 0, abs(q.x - 0.05)) - smooth(0.1, -0.1, q.z) * 0.12) + (noise(V3(q.x * 44, q.y * 9, q.z * 20)) - 0.5) * 0.013 }, HAIR, k: 0.02, rough: 0.85)
-        s.add({ p in let q = p - c; return max(ellipsoid(V3(0, 0.02, -0.06), V3(0.305, 0.285, 0.255))(q), q.z - 0.05 - 0.09 * smooth(0.05, 0.24, q.y)) + (noise(V3(q.x * 40, q.y * 9, q.z * 40)) - 0.5) * 0.014 }, HAIR, k: 0.02, rough: 0.85)
-        s.add({ p in let q = p - c; return ellipsoid(V3(0, -0.17, -0.18), V3(0.235, 0.26, 0.12))(q) + (noise(V3(q.x * 40, q.y * 9, q.z * 40)) - 0.5) * 0.014 }, HAIR, k: 0.06, rough: 0.85)
-        s.add(both(sphere(c + V3(0.285, -0.1, 0.02), 0.022)), GOLD, rough: 0.3, metal: 0.9)
-    case .beard: // short and tidy, all along the jaw
-        s.paint({ p in let q = p - c; return max(q.y + 0.055 - 0.09 * smooth(0.13, 0.24, abs(q.x)), -ellipsoid(V3(0, -0.112, 0.24), V3(0.09, 0.05, 0.2))(q), -q.z - 0.03, -q.y - 0.23) }, HAIR, soft: 0.012)
-        s.warp { p in let q = p - c; return q.y < -0.06 && q.z > 0 && abs(q.y + 0.112) + abs(q.x) * 0.5 > 0.07 ? (noise(q * 60) - 0.5) * 0.008 : 0 }
-    }
-    // brows
-    s.add(both(cone(c + V3(0.056, 0.112, 0.238), c + V3(0.104, 0.124, 0.226), 0.011, 0.012)), BROW, k: 0.006, rough: 0.9)
-    s.add(both(cone(c + V3(0.104, 0.124, 0.226), c + V3(0.152, 0.106, 0.198), 0.012, 0.008)), BROW, k: 0.006, rough: 0.9)
-    return s.build()
-}
-
-func smin2(_ a: Float, _ b: Float) -> Float { let h = max(0.04 - abs(a - b), 0) / 0.04; return min(a, b) - h * h * 0.01 }
 func eye() -> Mesh {   // faces +z, radius ~1 (scaled in game)
     let s = Sculpt("eye", V3(repeating: -1.15), V3(repeating: 1.15), 0.05)
     s.add(sphere(.zero, 1), 0xffffff, rough: 0.12)
@@ -112,62 +28,8 @@ func eye() -> Mesh {   // faces +z, radius ~1 (scaled in game)
     return s.build()
 }
 
-func noarTorso() -> Mesh {  // pivot: hips
-    let s = Sculpt(WHO + "_torso", V3(-0.32, -0.12, -0.3), V3(0.32, 0.62, 0.3), 0.0062)
-    s.add(ellipsoid(V3(0, 0.0, 0), V3(0.165, 0.11, 0.135)), PANTS, rough: 0.9)
-    s.add(cone(V3(0, 0.1, 0), V3(0, 0.37, 0), 0.178, 0.145), HOODIE, rough: 0.92)
-    s.add(both(sphere(V3(0.13, 0.4, 0), 0.085)), HOODIE, k: 0.08, rough: 0.92)
-    s.add(torus(V3(0, 0.035, 0), 0.145, 0.028), TRIM, k: 0.012, rough: 0.95)
-    // hood gathered behind the neck
-    s.add(torus(V3(0, 0.475, -0.03), 0.118, 0.05, rot(18, V3(1, 0, 0))), HOODIE, k: 0.03, rough: 0.92)
-    s.add(ellipsoid(V3(0, 0.45, -0.15), V3(0.13, 0.085, 0.07)), HOODIE, k: 0.05, rough: 0.92)
-    // pocket
-    s.add({ p in max(cone(V3(0, 0.1, 0), V3(0, 0.37, 0), 0.187, 0.154)(p), box(V3(0, 0.115, 0.2), V3(0.1 - 0.25 * max(0, p.y - 0.1), 0.05, 0.12), 0.012)(p)) }, 0x2f2f38, k: 0.004, rough: 0.92)
-    s.warp { p in p.y > 0.05 && p.y < 0.42 ? (noise(V3(p.x * 9, p.y * 22, p.z * 9)) - 0.5) * 0.011 : 0 }
-    // emblem: a little golden pyramid sun
-    s.add(turned(cylinder(V3(0, 0.29, 0), 0.056, 0.17, 0.008), rot(0, V3(1, 0, 0))), HOODIE, k: 0)
-    s.add({ p in let q = p - V3(0, 0.29, 0.158); return max(simd_length(SIMD2(q.x, q.y)) - 0.062, abs(q.z) - 0.013) }, GOLD, rough: 0.28, metal: 0.9)
-    s.paint({ p in let q = p - V3(0, 0.28, 0.15); return max(abs(q.x) * 1.35 + q.y * 0.9 - 0.034, max(-q.y - 0.018, 0.012 - q.z)) }, 0x9a5b08, soft: 0.003)
-    // straps + draw strings
-    s.add(both({ p in let t = torus(V3(0.105, 0.25, -0.02), 0.19, 0.024, rot(90, V3(0, 0, 1)))(p); return max(t, -p.z - 0.05) }), STRAP, k: 0.004, rough: 0.8)
-    for x in [-0.04, 0.04] as [Float] { s.add(cone(V3(x, 0.44, 0.115), V3(x * 1.2, 0.36, 0.162), 0.008, 0.009), 0xf4f1ea, rough: 0.8) }
-    return s.build()
-}
-func noarUpperArm() -> Mesh {
-    let s = Sculpt(WHO + "_upperarm", V3(-0.12, -0.27, -0.12), V3(0.12, 0.12, 0.12), 0.0075)
-    s.add(cone(V3(0, 0, 0), V3(0, -0.17, 0), 0.078, 0.066), HOODIE, rough: 0.92)
-    s.warp { p in (noise(p * V3(12, 26, 12)) - 0.5) * 0.012 }
-    return s.build()
-}
-func noarForearm() -> Mesh {
-    let s = Sculpt(WHO + "_forearm", V3(-0.13, -0.34, -0.13), V3(0.13, 0.1, 0.15), 0.0066)
-    s.add(cone(V3(0, 0, 0), V3(0, -0.14, 0), 0.067, 0.06), HOODIE, rough: 0.92)
-    s.warp { p in (noise(p * V3(12, 26, 12)) - 0.5) * 0.01 }
-    s.add(torus(V3(0, -0.165, 0), 0.05, 0.02), TRIM, k: 0.008, rough: 0.95)
-    s.add(ellipsoid(V3(0, -0.235, 0.004), V3(0.052, 0.062, 0.064)), SKIN, k: 0.015, rough: 0.55)
-    for i in 0..<4 { let z = Float(i) * 0.028 - 0.042; s.add(cone(V3(0.012, -0.265, z), V3(-0.026, -0.283, z), 0.02, 0.018), SKIN, k: 0.008, rough: 0.55) }
-    s.add(cone(V3(-0.02, -0.215, 0.05), V3(-0.045, -0.25, 0.052), 0.02, 0.018), SKIN, k: 0.01, rough: 0.55)
-    return s.build()
-}
-func noarThigh() -> Mesh {
-    let s = Sculpt(WHO + "_thigh", V3(-0.13, -0.33, -0.13), V3(0.13, 0.13, 0.13), 0.008)
-    s.add(cone(V3(0, 0, 0), V3(0, -0.23, 0), 0.092, 0.074), PANTS, rough: 0.9)
-    s.warp { p in (noise(p * V3(11, 22, 11)) - 0.5) * 0.012 }
-    return s.build()
-}
-func noarShin() -> Mesh {
-    let s = Sculpt(WHO + "_shin", V3(-0.13, -0.38, -0.15), V3(0.13, 0.11, 0.24), 0.007)
-    s.add(cone(V3(0, 0, 0), V3(0, -0.18, 0), 0.075, 0.06), PANTS, rough: 0.9)
-    s.warp { p in (noise(p * V3(11, 22, 11)) - 0.5) * 0.01 }
-    s.add(torus(V3(0, -0.2, 0), 0.046, 0.02), 0x4b5563, k: 0.01, rough: 0.95)
-    s.add(cone(V3(0, -0.24, 0), V3(0, -0.285, 0.0), 0.05, 0.062), 0xffffff, k: 0, rough: 0.45)
-    s.add(cone(V3(0, -0.285, -0.02), V3(0, -0.3, 0.11), 0.068, 0.062), 0xffffff, k: 0.03, rough: 0.45)
-    s.add({ p in max(cone(V3(0, -0.3, -0.03), V3(0, -0.3, 0.12), 0.08, 0.075)(p), abs(p.y + 0.335) - 0.02) }, RED, k: 0.004, rough: 0.7)
-    for z in [0.045, 0.075, 0.105] as [Float] { s.add(cone(V3(-0.03, -0.232 - (z - 0.045) * 0.25, z), V3(0.03, -0.232 - (z - 0.045) * 0.25, z), 0.008, 0.008), RED, rough: 0.8) }
-    return s.build()
-}
 func noarPack() -> Mesh { // pivot: centre of the back
-    let s = Sculpt(WHO + "_pack", V3(-0.24, -0.26, -0.26), V3(0.24, 0.27, 0.06), 0.0062)
+    let s = Sculpt("noar_pack", V3(-0.24, -0.26, -0.26), V3(0.24, 0.27, 0.06), 0.0062)
     s.add(box(V3(0, 0, -0.08), V3(0.165, 0.195, 0.085), 0.07), RED, rough: 0.72)
     s.add(box(V3(0, 0.13, -0.09), V3(0.172, 0.075, 0.095), 0.06), PACK, k: 0.004, rough: 0.72)
     s.add(both(box(V3(0.175, -0.07, -0.07), V3(0.035, 0.075, 0.055), 0.03)), PACK, k: 0.008, rough: 0.72)
@@ -905,6 +767,27 @@ func plane() -> Mesh { // chubby little airliner, nose at +z, ~4.6 m
         if abs(p.x) > 0.3, abs(p.x) < 0.75, p.y > 0.08, p.y < 0.3, p.z > -1.35, p.z < 1.25 { let t = (p.z + 1.4) / 0.33, f = t - t.rounded(.down); if f > 0.25, f < 0.75 { return hex(0x2a5f94) } }
         if p.z > 1.45, p.y > 0.2, p.z < 1.95 { return hex(0x244f7c) }
         return p.y < -0.12 && p.y > -0.24 && abs(p.x) < 0.66 ? hex(RED) : c }
+    return s.build()
+}
+func car() -> Mesh { // small dark blue hatchback, nose at -z so its tail faces you, 3.7 m
+    let s = Sculpt("car", V3(-0.95, -0.02, -1.95), V3(0.95, 1.5, 1.95), 0.024), paint: UInt32 = 0x14213f
+    s.add(box(V3(0, 0.56, 0), V3(0.82, 0.27, 1.82), 0.16), paint, rough: 0.25)
+    s.add({ p in let u = min(max((p.y - 0.75) / 0.62, 0), 1); return max(abs(p.x) - (0.77 - 0.17 * u), p.z - (1.68 - 0.3 * u), -(p.z + 0.85 - 0.75 * u), abs(p.y - 1.05) - 0.36) * 0.85 - 0.05 }, paint, k: 0.05, rough: 0.25)
+    for z in [Float(-1.15), 1.15] { s.add(both({ p in let q = p - V3(0.74, 0.31, z); return max(simd_length(SIMD2(q.y, q.z)) - 0.31, abs(q.x) - 0.11) }), 0x17171a, rough: 0.9); s.add(both({ p in let q = p - V3(0.8, 0.31, z); return max(simd_length(SIMD2(q.y, q.z)) - 0.18, abs(q.x) - 0.07) }), 0xb9bec6, rough: 0.35) }
+    s.add(both(ellipsoid(V3(0.9, 0.95, -0.6), V3(0.07, 0.08, 0.05))), paint, k: 0.02, rough: 0.3)
+    s.shade { p, c in
+        if p.y > 0.92, p.y < 1.3 { if p.z > 1.3, abs(p.x) < 0.56 { return hex(0x141c28) }; if abs(p.x) > 0.56, p.z > -0.35, p.z < 1.2, abs(p.z - 0.42) > 0.05 { return hex(0x141c28) }; if p.z < -0.3, abs(p.x) < 0.56 { return hex(0x141c28) } }
+        if p.z > 1.6, abs(p.x) > 0.5, abs(p.x) < 0.8, p.y > 0.62, p.y < 0.8 { return hex(0xc8202a) }
+        if p.z > 1.7, p.y < 0.44, p.y > 0.3 { return hex(0x23252b) }
+        return c }
+    return s.build()
+}
+func tree() -> Mesh { // leafy garden tree, ~5 m
+    let s = Sculpt("tree", V3(-2.1, -0.1, -2.1), V3(2.1, 5.3, 2.1), 0.06)
+    s.add(cone(V3(0, -0.1, 0), V3(0.08, 2.4, 0), 0.2, 0.12), 0x6b4d34, rough: 0.95)
+    for i in 0..<13 { let a = Float(i) * 2.4, r = 0.35 + hash3(Int32(i), 2, 0) * 0.85, y = 2.2 + Float(i) * 0.17; s.add(sphere(V3(cos(a) * r, y, sin(a) * r), 0.72 + hash3(Int32(i), 3, 0) * 0.28), 0x5f8f3a, k: 0.12, rough: 0.95) }
+    s.warp { p in p.y > 1.7 ? fbm(p * 2.6) * 0.42 : 0 }
+    s.shade { p, c in p.y > 1.7 ? mix3(hex(0x35602a), hex(0x8dba50), min(1, max(0, (p.y - 1.8) / 3 + (noise(p * 3.2) - 0.5) * 0.7))) : c }
     return s.build()
 }
 func timber() -> Mesh { // felled tree across one lane

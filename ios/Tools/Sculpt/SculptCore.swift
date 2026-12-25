@@ -85,6 +85,8 @@ final class Sculpt {
     }
     let name: String, lo: V3, hi: V3, cell: Float
     var ops: [Op] = []
+    /// Grid lines per axis; finer where the detail is (faces)
+    var axes: ([Float], [Float], [Float])?
     var aoRadius: Float = 0.05, aoStrength: Float = 1
     init(_ name: String, _ lo: V3, _ hi: V3, _ cell: Float) { self.name = name; self.lo = lo; self.hi = hi; self.cell = cell * lodScale; aoRadius = cell * 7 }
 
@@ -136,13 +138,14 @@ final class Sculpt {
 
     func build() -> Mesh {
         let n = ((hi - lo) / cell).rounded(.up)
-        let nx = Int(n.x) + 1, ny = Int(n.y) + 1, nz = Int(n.z) + 1
+        let (ax, ay, az) = axes ?? ((0...Int(n.x)).map { lo.x + Float($0) * cell }, (0...Int(n.y)).map { lo.y + Float($0) * cell }, (0...Int(n.z)).map { lo.z + Float($0) * cell })
+        let nx = ax.count, ny = ay.count, nz = az.count
         var g = [Float](repeating: 0, count: nx * ny * nz)
         g.withUnsafeMutableBufferPointer { b in
             nonisolated(unsafe) let b = b
             DispatchQueue.concurrentPerform(iterations: nz) { z in
                 for y in 0..<ny { for x in 0..<nx {
-                    b[x + nx * (y + ny * z)] = self.dist(self.lo + V3(Float(x), Float(y), Float(z)) * self.cell)
+                    b[x + nx * (y + ny * z)] = self.dist(V3(ax[x], ay[y], az[z]))
                 } }
             }
         }
@@ -163,7 +166,7 @@ final class Sculpt {
                 s += pa + (pb - pa) * t; k += 1
             }
             ids[x + nx * (y + ny * z)] = Int32(pos.count)
-            pos.append(lo + (V3(Float(x), Float(y), Float(z)) + s / k) * cell)
+            let f = s / k; pos.append(V3(mixf(ax[x], ax[x + 1], f.x), mixf(ay[y], ay[y + 1], f.y), mixf(az[z], az[z + 1], f.z)))
         } } }
         var idx: [UInt32] = []
         func quad(_ a: Int32, _ b: Int32, _ c: Int32, _ d: Int32, _ flip: Bool) {
@@ -244,7 +247,16 @@ struct Mesh {
             put(UInt8(sat(x.r) * 255)); put(UInt8(sat(x.m) * 255)); put(UInt8(0)); put(UInt8(0))
         }
         if v.count < 65536 { for i in idx { put(UInt16(i)) } } else { for i in idx { put(i) } }
+        d = try! (d as NSData).compressed(using: .lzfse) as Data
         try! d.write(to: URL(fileURLWithPath: "\(dir)/\(name).nmsh"))
         print(name, v.count, "verts", d.count / 1024, "KB")
     }
+}
+
+/// Grid lines from a to b, `fine` apart between u and v and growing to `coarse` outside
+func axis(_ a: Float, _ b: Float, _ u: Float, _ v: Float, _ fine: Float, _ coarse: Float) -> [Float] {
+    var mid: [Float] = []; let n = Int(((v - u) / fine).rounded(.up)); for i in 0...n { mid.append(u + (v - u) * Float(i) / Float(n)) }
+    var up: [Float] = [], x = v, d = fine; while x < b { d = min(coarse, d * 1.16); x += d; up.append(x) }
+    var down: [Float] = []; x = u; d = fine; while x > a { d = min(coarse, d * 1.16); x -= d; down.append(x) }
+    return down.reversed() + mid + up
 }

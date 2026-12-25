@@ -7,4 +7,4 @@ let light: [(Float, [() -> Mesh])] = [
     (2.3, [scarab]),
 ]
 for (k, list) in light { lodScale = k; for f in list { var m = f(); m.name += "_lo"; m.write(out) } }
-family(out)
+people(out)

@@ -13,6 +13,13 @@ final class StoryStage: Stage {
     var shot: Shot { get { lock.withLock { wanted.0 } } set { lock.withLock { wanted.0 = newValue; changed = true } } }
     var speaker: Voice { get { lock.withLock { wanted.1 } } set { lock.withLock { wanted.1 = newValue; changed = true } } }
     private let lock = NSLock(); private var wanted: (Shot, Voice) = (.wide, .narrator), changed = true, now: Shot = .wide
+    /// The wardrobe: what to put on, which part to look at, and how far he is turned round
+    enum Focus { case all, top, legs, feet, head }
+    private var change: (Fit, Hat)?, zone = Focus.all, spin: Float = 0, spun: Float = 0, pose: Float = 0
+    func dress(_ f: Fit, _ h: Hat) { lock.withLock { change = (f, h) } }
+    func focus(_ z: Focus) { lock.withLock { zone = z } }
+    func turn(_ a: Float) { lock.withLock { spin += a } }
+    func face(_ a: Float) { lock.withLock { spin = a } }
     var title = false { didSet { lock.withLock { changed = true } } }
     private var shotTime: Float = 0; let inside: Bool, chapter: Int
     private let family = Family(gap: 0.35), home: Bool; private var noarAt = V3.zero, catAt = V3.zero, party = false, boat: SCNNode?, plane: SCNNode?, clouds: [SCNNode] = []
@@ -129,6 +136,10 @@ final class StoryStage: Stage {
 
     private func frame() -> (V3, V3) {
         let d = shotTime, s = sin(t * 0.25)
+        if now == .dress { // he stands in the upper half; the clothes are on the panel below
+            let z = lock.withLock { zone }, (y, far): (Float, Float) = [.all: (0.94, 5.1), .top: (1.02, 4.0), .legs: (0.55, 4.0), .feet: (0.2, 2.0), .head: (1.52, 2.6)][z]!
+            let l = y - 0.2 * far, o = noar.root.simdPosition; return (o + V3(0, max(0.34, l + 0.5), far), o + V3(0, l, 0))
+        }
         if home {
             switch now {
             case .sail: return (Self.sea + V3(3.4 + s * 0.5, 2.5, 12.6 - min(d * 0.1, 0.8)), Self.sea + V3(1.75, 1.7, 0))
@@ -168,6 +179,10 @@ final class StoryStage: Stage {
         let (e, l) = frame()
         if first || shotTime < 0.02 { if first || simd_distance(eye, e) > 1.2 { eye = e; look = l }; first = false }
         eye = damp(eye, e, 2.2, dt); look = damp(look, l, 2.2, dt); camera.simdPosition = eye; camera.aim(look)
+        let (wear, a) = lock.withLock { let c = change; change = nil; return (c, spin) }
+        if let wear { noar.change(wear.0, wear.1); if now == .dress { pose = 1.3; noar.mood = .proud } }
+        if pose > 0 { pose -= dt; if pose <= 0 { mood() } }
+        if now == .dress { spun = damp(spun, a, 9, dt); noar.root.simdEulerAngles.y = spun }
         noar.update(dt, t); cat.update(dt, t); king?.update(dt, t); mummies.forEach { $0.update(dt, t) }
         if !family.root.isHidden { family.update(dt, t) }
         if let b = boat { let y = sin(t * 1.4) * 0.09, r = sin(t * 1.1) * 0.035; b.simdPosition.y = y - 0.12; b.simdEulerAngles = V3(r, 1.3, r); if now == .sail { noar.root.simdPosition.y = 0.62 + y; cat.root.simdPosition.y = 1.15 + y; family.root.simdPosition.y = 0.55 + y } }
@@ -203,7 +218,7 @@ final class MapStage: Stage {
         // Europe, on the other side of the sea
         b.terrain(Village.grass, x0: -46, x1: 46, z0: 114, z1: 27, nx: 120, nz: 120, uv: 4) { x, z in let near = [6, 7].map { simd_distance(SIMD2(x, z), SIMD2(Self.stop($0).x, Self.stop($0).z)) }.min()!; let shore = ease((z - 29 - noise2(x * 0.18, 9) * 4) / 3); return -1.5 + shore * 1.72 + (noise2(x * 0.17 + 3, z * 0.17) * 2.4 - 0.5) * ease((z - 33) / 6) * ease((near - 3) / 4) }
         for (i, k) in [(6, Float(0.085)), (7, 0.12)] { let at = Self.stop(i), m = Village.mountains(i == 6 ? 3 : 17, height: 40, width: 260, snow: i == 6 ? 0.55 : 0.36); m.simdScale = V3(k, k, k * 0.9); m.simdPosition = at + V3(0, 0, -2.2); scene.rootNode.add(m)
-            let h = Village.house(i == 6 ? 0 : 1); h.simdScale = V3(repeating: 0.34); h.simdPosition = at + V3(0, 0, 1.4); scene.rootNode.add(h)
+            let h = i == 6 ? Malsija.house(garage: false) : Village.house(1); h.simdScale = V3(repeating: i == 6 ? 0.29 : 0.34); h.simdPosition = at + V3(0, 0, 1.4); scene.rootNode.add(h)
             for f in (i == 6 ? ["flag_xk", "flag_al"] : ["flag_ch"]).enumerated() { let g = Village.flag(f.element, at + V3(i == 6 ? 1.5 + Float(f.offset) * 1.3 : -1.9, 0, 2)); g.simdScale = V3(repeating: 0.62); scene.rootNode.add(g) }
             for q in 0..<7 { let a = Float(q) * 0.9; scene.rootNode.add(Kit.node("pine", at + V3(cos(a) * 3.2, 0, sin(a) * 2.4 + 0.6), scale: 0.3 + Float(q % 3) * 0.06)) }
             scene.rootNode.enumerateChildNodes { n, _ in if n.parent === scene.rootNode, simd_distance(n.simdPosition, at) < 4.5, n.name == nil { n.enumerateHierarchy { c, _ in c.name = "stop\(i)" } } } }

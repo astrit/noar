@@ -26,7 +26,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         stop(); onDone = then
         guard enabled else { return }
         let u = AVSpeechUtterance(string: text)
-        let (v, pitch, rate): (String, Float, Float) = { switch who { case .narrator: ("f", 1.02, 0.45); case .noar: ("f", 1.42, 0.49); case .mum: ("f2", 1.08, 0.47); case .dad: ("m", 0.95, 0.47); case .king: ("m", 0.72, 0.44); case .mummy: ("m", 0.55, 0.38); case .kian: ("f2", 1.36, 0.49) } }()
+        let (v, pitch, rate): (String, Float, Float) = { switch who { case .narrator: ("f", 1.02, 0.45); case .noar: ("f", 1.42, 0.49); case .mum: ("f2", 1.08, 0.47); case .dad: ("m", 0.95, 0.47); case .king: ("m", 0.72, 0.44); case .mummy: ("m", 0.55, 0.38); case .kian: ("f2", 1.36, 0.49); case .marta: ("f2", 0.86, 0.43); case .sokol: ("m", 0.8, 0.42); case .astrit: ("m", 1.08, 0.48); case .beni: ("m", 1.0, 0.48); case .besnik: ("m", 0.86, 0.46); case .burim: ("m", 1.16, 0.49); case .gona: ("f", 1.12, 0.48); case .lona: ("f", 1.0, 0.47); case .lulja: ("f2", 1.2, 0.48); case .zef: ("m", 0.76, 0.42); case .ndreca, .kastriot: ("m", 0.88, 0.46); case .agron, .anton: ("m", 0.82, 0.46); case .bekim, .ferdinand: ("m", 1.06, 0.48); case .uka: ("m", 0.78, 0.43); case .blerim: ("m", 1.18, 0.49); case .teodor: ("m", 0.94, 0.45) } }()
         u.voice = voices[v]; u.pitchMultiplier = pitch; u.rate = rate; u.postUtteranceDelay = 0.1
         current = u; speaking = true; synth.speak(u)
     }
