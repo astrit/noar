@@ -65,16 +65,16 @@ enum Village {
 
 extension World {
     /// One 12 m slice of the lane through the village
-    func village(_ i: Int) -> SCNNode {
-        let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, z1 = z0 - Self.seg, wood = Mats.solid(hex(0x9a6a3c), rough: 0.9), h = Village.hill
+    func village(_ i: Int, ground: ((Float, Float) -> Float)? = nil, free: @escaping (Float, Float, Float) -> Bool = { _, _, _ in true }) -> SCNNode {
+        let n = SCNNode(), b = Build(), z0 = -Float(i) * Self.seg, z1 = z0 - Self.seg, wood = Mats.solid(hex(0x9a6a3c), rough: 0.9), h = ground ?? Village.hill // `free` keeps a place clear, for the road beside the lane
         b.quad(Mats.tex("floor_stone", rough: 0.9, tint: hex(0xe8dcc4)), V3(-3.3, 0, z0), V3(3.3, 0, z0), V3(3.3, 0, z1), V3(-3.3, 0, z1), uv: 3.3)
         for s in [Float(-1), 1] {
             b.terrain(Village.grass, x0: s < 0 ? -75 : 3.3, x1: s < 0 ? -3.3 : 75, z0: z0, z1: z1, nx: 26, nz: 6, uv: 5, h)
             for k in 0..<4 { let z = z0 - Float(k) * 3 - 1.5; b.box(wood, V3(s * 3.75 - 0.09, -0.2, z - 0.09), V3(s * 3.75 + 0.09, 1.0, z + 0.09)) }
             for y in [Float(0.42), 0.76] { b.box(wood, V3(s * 3.75 - 0.045, y, z1), V3(s * 3.75 + 0.045, y + 0.13, z0), skip: "") }
-            func put(_ m: String, _ x: Float, _ z: Float, _ sc: Float, _ yaw: Float = 0, leafy: Bool = false, shadow: Bool = true) { n.add(Kit.node(m, V3(x * s, h(x * s, z) - 0.05, z), yaw: yaw, scale: sc, mat: leafy ? Self.leaf : nil, shadow: shadow)) }
+            func put(_ m: String, _ x: Float, _ z: Float, _ sc: Float, _ yaw: Float = 0, leafy: Bool = false, shadow: Bool = true) { if free(x * s, z, 1.5) { n.add(Kit.node(m, V3(x * s, h(x * s, z) - 0.05, z), yaw: yaw, scale: sc, mat: leafy ? Self.leaf : nil, shadow: shadow)) } }
             let z = z0 - r.range(4, 8), k = (i + (s > 0 ? 2 : 0)) % 4
-            if k == 0 { let q = Village.house(i / 2 + (s > 0 ? 1 : 0)), x = r.range(11, 14); q.simdPosition = V3(x * s, h(x * s, z) - 0.1, z); q.simdEulerAngles.y = -s * 1.15; n.add(q) }
+            if k == 0 { let q = Village.house(i / 2 + (s > 0 ? 1 : 0)), x = r.range(11, 14); q.simdPosition = V3(x * s, h(x * s, z) - 0.1, z); q.simdEulerAngles.y = -s * 1.15; if free(x * s, z, 5) { n.add(q) } }
             else if k == 1 { put("sheep", r.range(5.4, 6.4), z, 1, r.range(0, 6)); put("sheep", r.range(7.5, 9), z - 2, 0.9, r.range(0, 6)); put("pine", r.range(9, 12), z + 3, r.range(1.1, 1.5), 1) }
             else if k == 2 { put("pine", r.range(6, 7.5), z, r.range(1.0, 1.4), r.range(0, 6)); put("pine", r.range(9, 11), z - 3, r.range(1.3, 1.8), r.range(0, 6)) }
             else { put("hay", r.range(6, 7.5), z, 1.15, r.range(0, 3)); put("hay", r.range(9, 10.5), z - 2.6, 1.15, r.range(0, 3)); put("pine", 13, z + 2, 1.6) }

@@ -216,6 +216,21 @@ enum Kit {
         }
         g.name = name; g.materials = [Mats.sculpt()]; cache[name] = g; return g
     }
+    /// The same shape with far fewer corners, for far away: everything inside one of `n` steps of its height becomes a single corner
+    static func rough(_ name: String, _ n: Int) -> SCNGeometry {
+        let g = geo(name); guard let s = g.sources.first, let e = g.elements.first else { return g }; let (lo, hi) = g.boundingBox, step = Float(hi.y - lo.y) / Float(n), wide = e.bytesPerIndex == 4
+        var ids: [SIMD3<Int32>: UInt32] = [:], out: [[Float]] = [], of = [UInt32](repeating: 0, count: s.vectorCount), idx: [UInt32] = [], had: Set<SIMD3<UInt32>> = []
+        s.data.withUnsafeBytes { b in for i in 0..<s.vectorCount { let v = (0..<12).map { b.loadUnaligned(fromByteOffset: i * 48 + $0 * 4, as: Float.self) }, k = SIMD3(Int32((v[0] / step).rounded()), Int32(((v[1] - Float(lo.y)) / step).rounded()), Int32((v[2] / step).rounded()))
+            if let q = ids[k] { for j in 0..<12 { out[Int(q)][j] += v[j] }; out[Int(q)][12] += 1; of[i] = q } else { ids[k] = UInt32(out.count); of[i] = UInt32(out.count); out.append(v + [1]) } } }
+        e.data.withUnsafeBytes { b in for t in 0..<e.primitiveCount { func ix(_ k: Int) -> UInt32 { let o = t * 3 + k; return of[wide ? Int(b.loadUnaligned(fromByteOffset: o * 4, as: UInt32.self)) : Int(b.loadUnaligned(fromByteOffset: o * 2, as: UInt16.self))] }; let a = ix(0), c = ix(1), d = ix(2); if a != c, c != d, a != d { let m = min(a, c, d), r = m == a ? SIMD3(a, c, d) : m == c ? SIMD3(c, d, a) : SIMD3(d, a, c); if had.insert(r).inserted { idx += [a, c, d] } } } }
+        let f = out.flatMap { v -> [Float] in var q = v[0..<12].map { $0 / v[12] }; let m = simd_normalize(V3(q[3], q[4], q[5]) + V3(0, 0.001, 0)); q[3] = m.x; q[4] = m.y; q[5] = m.z; return q }, data = f.withUnsafeBytes { Data($0) }
+        func src(_ s: SCNGeometrySource.Semantic, _ c: Int, _ off: Int) -> SCNGeometrySource { SCNGeometrySource(data: data, semantic: s, vectorCount: out.count, usesFloatComponents: true, componentsPerVector: c, bytesPerComponent: 4, dataOffset: off * 4, dataStride: 48) }
+        let r = SCNGeometry(sources: [src(.vertex, 3, 0), src(.normal, 3, 3), src(.color, 4, 6), src(.texcoord, 2, 10)], elements: [SCNGeometryElement(indices: idx, primitiveType: .triangles)]); r.name = name; r.materials = g.materials
+        #if DEBUG
+        print("rough", name, n, e.primitiveCount, "to", idx.count / 3)
+        #endif
+        return r
+    }
     private static var tinted: [String: SCNGeometry] = [:]
     static func geo(_ name: String, _ mat: SCNMaterial) -> SCNGeometry {
         lock.lock(); defer { lock.unlock() }
@@ -244,7 +259,7 @@ final class Build {
     private struct Part { var p: [Float] = [], idx: [UInt32] = [] }
     private var parts: [String: (SCNMaterial, Part)] = [:]
     func quad(_ m: SCNMaterial, _ a: V3, _ b: V3, _ c: V3, _ d: V3, uv: Float = 3, uv0: SIMD2<Float> = .zero, uvs: [SIMD2<Float>]? = nil, col: [V3] = [.one, .one, .one, .one]) {
-        let k = m.name!; var e = parts[k] ?? (m, Part())
+        let k = m.name!; var e = parts.removeValue(forKey: k) ?? (m, Part()) // taken out, so that it can grow without being copied
         let n = simd_normalize(simd_cross(b - a, d - a)), w = simd_length(b - a) / uv, h = simd_length(d - a) / uv
         let t = uvs ?? [uv0 + SIMD2(0, h), uv0 + SIMD2(w, h), uv0 + SIMD2(w, 0), uv0]
         let s = UInt32(e.1.p.count / 12)
@@ -263,11 +278,12 @@ final class Build {
     }
     /// Height-field with smooth normals
     func terrain(_ m: SCNMaterial, x0: Float, x1: Float, z0: Float, z1: Float, nx: Int, nz: Int, uv: Float = 6, tint: V3 = .one, reach: ((Float) -> Float)? = nil, _ h: (Float, Float) -> Float) {
+        let u0 = (min(x0, x1) / uv).rounded(.down), v0 = (min(z0, z1) / uv).rounded(.down) // far from the middle of the world the picture would lose its sharpness
         let k = m.name!; var e = parts[k] ?? (m, Part()); let s = UInt32(e.1.p.count / 12)
         for j in 0...nz { for i in 0...nx {
-            let z = lerp(z0, z1, Float(j) / Float(nz)), w = reach?(z) ?? 1e3, x = lerp(max(-w, x0), min(w, x1), Float(i) / Float(nx)), y = h(x, z), d: Float = 0.4
+            let z = lerp(z0, z1, Float(j) / Float(nz)), w = reach?(z) ?? 1e6, x = lerp(max(-w, x0), min(w, x1), Float(i) / Float(nx)), y = h(x, z), d: Float = 0.4
             let n = simd_normalize(V3(h(x - d, z) - h(x + d, z), 2 * d, h(x, z - d) - h(x, z + d)))
-            e.1.p += [x, y, z, n.x, n.y, n.z, tint.x, tint.y, tint.z, 1, x / uv, z / uv]
+            e.1.p += [x, y, z, n.x, n.y, n.z, tint.x, tint.y, tint.z, 1, x / uv - u0, z / uv - v0]
         } }
         let w = UInt32(nx + 1), flip = (x1 > x0) == (z1 > z0)
         for j in 0..<UInt32(nz) { for i in 0..<UInt32(nx) { let a = s + j * w + i, q = [a, a + w, a + w + 1, a, a + w + 1, a + 1]; e.1.idx += flip ? q : [q[0], q[2], q[1], q[3], q[5], q[4]] } }

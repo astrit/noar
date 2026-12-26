@@ -83,7 +83,7 @@ enum Gurrakoc {
     }
     static let ownBed = "This bed is yours, Noar. Put a tomato plant in the soil, then give it water, and watch it grow!"
     /// Babi John sits next to him in the car
-    static let belts = "Seat belts on, boys! We only drive here, on our own road, and only together. Ready, Noar? Drag up to drive!"
+    static let belts = "Seat belts on, boys! In real life only grown-ups drive, but today you may help me. We stay on the right side. Follow the yellow arrows!"
     /// Babi John comes into the garden when the basket is full
     static let garden: [Line] = [
         Line(.dad, "Noar! You found everything on Grandfather's list! Did you pick all of this by yourself?"),

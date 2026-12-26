@@ -13,12 +13,14 @@ struct Progress: Codable {
     var wheels: Ride { ride ?? .foot }
     func owns(_ r: Ride) -> Bool { r == .foot || rides?.contains(r) == true }
     func best(on k: Int) -> Int { bests.flatMap { $0.indices.contains(k) ? $0[k] : nil } ?? 0 }
+    var spots: Set<String>? // places he has driven to
     var words: String? // written on his shirt; NOAR until he changes it
     var writing: String { let w = (words ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return w.isEmpty ? "NOAR" : w }
     static let paces: [Float] = [0.82, 1, 1.2]
     static func load() -> Progress {
         var p = (UserDefaults.standard.data(forKey: "progress").flatMap { try? JSONDecoder().decode(Progress.self, from: $0) }) ?? Progress()
         while p.stars.count < chapters.count { p.stars.append(0); p.scrolls.append([]); p.listens.append(0) } // saves from before the way home
+        if let s = p.spots { p.spots = s.filter { k in OpenRoad.goals.contains { $0.key == k } } } // places that are no longer in the game
         if p.finale { p.unlocked = max(p.unlocked, 6) }; return p
     }
     func save() { if let d = try? JSONEncoder().encode(self) { UserDefaults.standard.set(d, forKey: "progress") } }
@@ -42,6 +44,7 @@ final class AppModel: ObservableObject {
     @Published var chapter = 0
     // the visit to Gurrakoc
     @Published var visit = VisitHUD()
+    let dash = Dash()
     @Published var aside: Line?
     private(set) var visitFromStory = false
     // builder
@@ -158,7 +161,9 @@ final class AppModel: ObservableObject {
         case let .hand(h): visit.hand = h
         case let .ride(on): visit.near = nil; withAnimation(.spring) { visit.ride = on }
         case let .motor(v): Sound.shared.motor(v)
-        case let .track(c, l): visit.track = [c, l]
+        case let .dash(f): dash.f = f
+        case let .way(g): visit.way = g
+        case let .arrived(g): var s = p.spots ?? []; let new = s.insert(g.key).inserted; p.spots = s; show(new ? "\(g.icon) \(g.name)! ⭐️ \(s.count)/\(OpenRoad.goals.count)" : "\(g.icon) \(g.name)!")
         case let .bounce(on): withAnimation(.spring) { visit.bounce = on }
         case let .bed(b): visit.bed = b
             if let b, !visit.told.contains(b) { visit.told.insert(b); switch b { case let .fruit(f): narrator.say("\(f.many.capitalized)! \(f.fact)", .sokol); case .own: narrator.say(Gurrakoc.ownBed, .sokol) } }
@@ -173,7 +178,7 @@ final class AppModel: ObservableObject {
         case let .flowers(k): visit.flowers = k; p.coins += 5
         case let .toast(t): if t.contains("+10") { p.coins += 10 }; show(t)
         case let .say(t, w): let l = Line(w, t); withAnimation(.spring) { aside = l }; narrator.say(t, w); DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.aside?.text == t { withAnimation { self.aside = nil } } }
-        case let .sfx(n): Sound.shared.play(n)
+        case let .sfx(n): Sound.shared.play(n); if n == "bump", visit.ride { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
         case let .rope(r): visit.rope = r
         case .won: wonMatch()
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false, babi = false, list: [Garden.Fruit: Int]?, hand: VisitStage.Hand?, reward = false, taught = false, bed: VisitStage.Plot?, told: Set<VisitStage.Plot> = [], ride = false, track = [0, 0], bounce = false
+struct VisitHUD { var met: Set<Voice> = [], near: Voice?, metres: Int?, flowers = 0, lines: [Line] = [], line = 0, with: Voice?, photo = false, flash = false, done = false, free = false, babi = false, list: [Garden.Fruit: Int]?, hand: VisitStage.Hand?, reward = false, taught = false, bed: VisitStage.Plot?, told: Set<VisitStage.Plot> = [], ride = false, way: OpenRoad.Goal?, bounce = false
     var game = false, solo = false, pulling = false, won = false, card = false, intro: Int?, turn = 0, rope: Float = 0 // the tug of war
     var hosts: Int { Gurrakoc.hosts.filter(met.contains).count } }
 
@@ -34,16 +34,17 @@ struct VisitView: View {
             VStack(spacing: 10) {
                 HStack(alignment: .top) {
                     RoundButton(icon: "house.fill", label: "Home", color: orange, size: 50) { m.leaveVisit() }; Spacer()
-                    if v.game { if !v.card, v.intro == nil, v.pulling || v.won && v.lines.isEmpty { ropeBar(v.rope) } } else if !v.photo, !v.met.isEmpty { Pill(icon: goal.0, text: goal.1).padding(.top, 5) }; Spacer()
+                    if v.game { if !v.card, v.intro == nil, v.pulling || v.won && v.lines.isEmpty { ropeBar(v.rope) } } else if !v.photo, !v.ride, !v.met.isEmpty { Pill(icon: goal.0, text: goal.1).padding(.top, 5) }; Spacer()
                     if v.flowers > 0, !v.photo, !v.game { Pill(icon: "💐", text: "\(v.flowers)").padding(.top, 5) } else { Color.clear.frame(width: 50, height: 50) }
                 }
                 if let l = v.list, v.lines.isEmpty, !v.photo, !v.game { basket(l) }
-                if let t = m.toast, !v.reward { Text(t).font(rounded(24, .black)).engraved().multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 14).background(StoneFace(color: teal, radius: 12, depth: 4)).transition(.scale.combined(with: .opacity)) }
-                if let s = m.aside { HStack(spacing: 12) { Face(who: s.who, size: 50); VStack(alignment: .leading, spacing: 2) { Text(s.who.name).font(rounded(17, .black)).foregroundStyle(orange); Text(s.text).font(rounded(20, .bold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0) }.papyrus(16).frame(maxWidth: 480).transition(.move(edge: .top).combined(with: .opacity)) }
-                Spacer()
+                if let t = m.toast, !v.reward, !v.ride { Text(t).font(rounded(24, .black)).engraved().multilineTextAlignment(.center).padding(.horizontal, 24).padding(.vertical, 14).background(StoneFace(color: teal, radius: 12, depth: 4)).transition(.scale.combined(with: .opacity)) }
+                if let s = m.aside, !v.ride { HStack(spacing: 12) { Face(who: s.who, size: 50); VStack(alignment: .leading, spacing: 2) { Text(s.who.name).font(rounded(17, .black)).foregroundStyle(orange); Text(s.text).font(rounded(20, .bold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true) }; Spacer(minLength: 0) }.papyrus(16).frame(maxWidth: 480).transition(.move(edge: .top).combined(with: .opacity)) }
+                Spacer().frame(minHeight: 0)
                 if v.done { finale } else if v.reward { prize } else if v.card { crowned } else if let i = v.intro { player(Gurrakoc.intro[i], i) } else if v.pulling { pullButton } else if v.lines.indices.contains(v.line) { panel(v.lines[v.line]) }
-                else if !v.photo, !v.game { if v.ride { dashboard } else if v.bounce { tricks } else if let b = v.bed { VStack(spacing: 12) { about(b); if let h = v.hand { hand(h) } } } else if let h = v.hand { hand(h) } else if let p = v.near { VStack(spacing: 10) { BigButton(text: "High five!", icon: "hand.raised.fill", color: orange, size: 20) { m.visitStage?.send(.five(p)) }; BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) } }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 2 { Pill(icon: "👆", text: "Drag to walk") } }
+                else if !v.photo, !v.game, !v.ride { if v.bounce { tricks } else if let b = v.bed { VStack(spacing: 12) { about(b); if let h = v.hand { hand(h) } } } else if let h = v.hand { hand(h) } else if let p = v.near { VStack(spacing: 10) { BigButton(text: "High five!", icon: "hand.raised.fill", color: orange, size: 20) { m.visitStage?.send(.five(p)) }; BigButton(text: "Talk to \(p.name)", icon: "bubble.left.fill", color: teal, size: 20) { m.visitStage?.send(.talk(p)) } }.frame(maxWidth: 420).transition(.move(edge: .bottom).combined(with: .opacity)) } else if v.met.count == 2 { Pill(icon: "👆", text: "Drag to walk") } }
             }.padding(.horizontal, 16).padding(.vertical, 10).animation(.spring(duration: 0.3), value: v.near).animation(.spring(duration: 0.25), value: v.hand).animation(.spring(duration: 0.3), value: v.bed).animation(.spring(duration: 0.3), value: v.line).animation(.spring(duration: 0.4), value: v.intro)
+            if v.ride { DriveView().padding(.horizontal, 16).padding(.vertical, 10) }
             Color.white.ignoresSafeArea().opacity(v.flash ? 1 : 0).allowsHitTesting(false)
         }
     }
@@ -69,12 +70,6 @@ struct VisitView: View {
     private func hand(_ h: VisitStage.Hand) -> some View {
         let (t, i): (String, String) = switch h { case .take: ("Take the basket", "basket.fill"); case .plant: ("Plant a tomato", "leaf.fill"); case .water: ("Give it water", "drop.fill"); case .drive: ("Drive the car", "car.fill"); case let .fetch(d): ("Throw the ball for \(d)", "tennisball.fill"); case let .pick(f): ("Pick the \(f.title)  \(f.icon)", "hand.raised.fill") }
         return BigButton(text: t, icon: i, color: h == .plant ? Color(0x2f7d3a) : h == .water ? teal : orange, size: 25) { m.visitStage?.send(.hand) }.frame(maxWidth: 420).padding(.bottom, 14).transition(.move(edge: .bottom).combined(with: .opacity))
-    }
-    /// In the car: horn, coins and laps, and out again
-    private var dashboard: some View {
-        HStack { RoundButton(icon: "speaker.wave.3.fill", label: "Horn", color: orange, size: 72) { m.visitStage?.send(.horn) }; Spacer()
-            HStack(spacing: 14) { HStack(spacing: 5) { Coin(size: 26); Text("\(m.visit.track[0])") }; Text("🏁 \(m.visit.track[1])") }.font(rounded(23, .black)).foregroundStyle(ink).padding(.horizontal, 16).padding(.vertical, 11).papyrus(6); Spacer()
-            RoundButton(icon: "figure.walk", label: "Get out", color: teal, size: 72) { m.visitStage?.send(.park) } }.frame(maxWidth: 480).padding(.bottom, 8).transition(.move(edge: .bottom).combined(with: .opacity))
     }
     /// On the trampoline: six tricks to choose from
     private var tricks: some View {

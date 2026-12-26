@@ -51,13 +51,13 @@ final class Sound {
     }
     /// Lower the music while someone is talking
     func duck(_ on: Bool) { player?.setVolume(on ? 0.12 : (track == "story" ? 0.3 : 0.42), fadeDuration: 0.3) }
-    /// The engine of the car: it hums higher the faster he drives. Nil switches it off.
+    /// The engine of the car: `v` is how fast it turns, 0...1. Nil switches it off.
     private var engine: AVAudioPlayer?
     func motor(_ v: Float?) {
         q.async { [self] in
             guard fxOn, let v else { engine?.stop(); return }
             if engine == nil, let u = url("engine"), let p = try? AVAudioPlayer(contentsOf: u) { p.enableRate = true; p.numberOfLoops = -1; engine = p }
-            engine?.rate = 0.75 + min(abs(v), 11) * 0.085; engine?.volume = 0.13 + min(abs(v), 11) * 0.012; if engine?.isPlaying == false { engine?.currentTime = 0; engine?.play() }
+            engine?.rate = 0.7 + v * 1.2; engine?.volume = 0.13 + v * 0.13; if engine?.isPlaying == false { engine?.currentTime = 0; engine?.play() }
         }
     }
     func play(_ n: String, _ vol: Float = 0.8) {
